@@ -1,0 +1,2808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#0b1220" />
+<title>悬浮岛 · 活体 3D 微缩小镇</title>
+<style>
+  :root{
+    --glass: rgba(14,20,34,.55);
+    --stroke: rgba(255,255,255,.16);
+    --ink: #eaf2ff;
+    --accent: #8fd8ff;
+  }
+  *{ box-sizing: border-box; }
+  html, body{ height:100%; margin:0; background:#070c16; overflow:hidden; }
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #scene{
+    position:fixed; inset:0; width:100%; height:100%; display:block;
+    touch-action:none; cursor:grab; outline:none;
+  }
+  #scene:active{ cursor:grabbing; }
+  #vignette{
+    position:fixed; inset:0; z-index:5; pointer-events:none;
+    background:radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 38%, rgba(8,16,30,.18) 74%, rgba(6,12,24,.42) 100%);
+  }
+
+  /* ---------------- 控制面板 ---------------- */
+  #panel{
+    position:fixed; top:18px; right:18px; width:278px; padding:15px 16px 14px;
+    border-radius:20px; z-index:20; user-select:none;
+    background:linear-gradient(155deg, rgba(24,33,54,.76), rgba(9,14,26,.66));
+    border:1px solid var(--stroke);
+    backdrop-filter:blur(18px) saturate(1.25);
+    -webkit-backdrop-filter:blur(18px) saturate(1.25);
+    box-shadow:0 20px 55px rgba(3,8,18,.5), inset 0 1px 0 rgba(255,255,255,.09);
+  }
+  .panel-head{
+    display:flex; align-items:center; gap:8px;
+    font-size:11.5px; letter-spacing:.16em; color:#a9c4e2; text-transform:uppercase;
+  }
+  .panel-head .dot{
+    width:7px; height:7px; border-radius:50%; background:#8fe6b4;
+    box-shadow:0 0 10px rgba(143,230,180,.9);
+    animation:pulse 2.6s ease-in-out infinite;
+  }
+  @keyframes pulse{ 0%,100%{opacity:1; transform:scale(1);} 50%{opacity:.45; transform:scale(.8);} }
+
+  .time-read{ display:flex; align-items:baseline; justify-content:space-between; margin:11px 0 4px; }
+  .time-read b{
+    font-size:23px; font-weight:600; letter-spacing:.02em;
+    font-variant-numeric:tabular-nums;
+    text-shadow:0 0 22px rgba(143,216,255,.35);
+  }
+  .time-read span{ font-size:12px; color:#9db4d2; letter-spacing:.05em; }
+
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; display:block;
+    width:100%; height:8px; margin:8px 0 2px; border-radius:99px; outline:none;
+    background:linear-gradient(90deg,
+      #0d1526 0%, #2a3860 10%, #6b5a8e 18%, #ffb98a 26%,
+      #9fd6ff 36%, #d9efff 50%, #9fd6ff 62%, #ffb27a 72%,
+      #7a4a6a 82%, #1a2440 92%, #0d1526 100%);
+    box-shadow:inset 0 1px 4px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.05);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #ffffff, #d7ecff 60%, #a9d6f5);
+    border:1px solid rgba(255,255,255,.9);
+    box-shadow:0 0 14px rgba(143,216,255,.95), 0 2px 6px rgba(0,0,0,.45);
+    cursor:pointer;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:16px; height:16px; border-radius:50%; border:1px solid #fff;
+    background:#eaf7ff; box-shadow:0 0 14px rgba(143,216,255,.95); cursor:pointer;
+  }
+
+  .chips{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:9px 0 3px; }
+  .chips button{
+    font:inherit; font-size:11.5px; padding:5px 0; border-radius:9px; cursor:pointer;
+    color:#bfd6ee; background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.1); transition:.18s ease;
+  }
+  .chips button:hover{ background:rgba(143,216,255,.16); color:#eaf8ff; }
+
+  .divider{ height:1px; margin:13px 0 11px; background:linear-gradient(90deg, transparent, rgba(255,255,255,.16), transparent); }
+
+  .sub-label{ font-size:11.5px; color:#9db4d2; letter-spacing:.1em; margin-bottom:8px; }
+
+  .wx{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .wx button{
+    display:flex; align-items:center; gap:7px;
+    font:inherit; font-size:12.5px; padding:8px 9px; border-radius:11px; cursor:pointer;
+    color:#c8ddf2; background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.1);
+    transition:background .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+  .wx button svg{ width:16px; height:16px; flex:0 0 16px; opacity:.9; }
+  .wx button:hover{ background:rgba(255,255,255,.1); color:#eaf8ff; }
+  .wx button.on{
+    color:#eafaff; background:rgba(126,207,255,.2);
+    border-color:rgba(126,207,255,.62);
+    box-shadow:0 0 0 1px rgba(126,207,255,.22), 0 8px 22px rgba(80,170,235,.2);
+  }
+  .wx button.on svg{ opacity:1; filter:drop-shadow(0 0 5px rgba(143,216,255,.9)); }
+
+  .panel-foot{ display:flex; align-items:center; justify-content:space-between; margin-top:12px; }
+  .panel-foot small{ font-size:11px; color:#7f95b2; letter-spacing:.04em; }
+  #reset-view{
+    font:inherit; font-size:11.5px; padding:5px 11px; border-radius:9px; cursor:pointer;
+    color:#cfe6fa; background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.12);
+    transition:.18s ease;
+  }
+  #reset-view:hover{ background:rgba(255,255,255,.13); }
+
+  /* ---------------- 提示 ---------------- */
+  #hint{
+    position:fixed; left:18px; bottom:18px; z-index:15; pointer-events:none;
+    font-size:12.5px; line-height:1.75; color:#d3e6f8;
+    padding:9px 13px; border-radius:13px;
+    background:rgba(10,16,28,.5); border:1px solid rgba(255,255,255,.12);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    box-shadow:0 10px 30px rgba(0,0,0,.3);
+  }
+  #hint b{ font-weight:600; color:#8fd8ff; }
+
+  /* ---------------- 居民气泡 ---------------- */
+  #bubble{
+    position:fixed; left:0; top:0; z-index:18; max-width:236px;
+    padding:11px 14px 12px; border-radius:16px;
+    transform:translate(-50%,-100%) scale(.94); opacity:0; pointer-events:none;
+    background:linear-gradient(168deg,#fffef9,#f5ecd9);
+    color:#3b3020;
+    box-shadow:0 18px 44px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.8);
+    transition:opacity .24s ease, transform .24s cubic-bezier(.2,1.4,.4,1);
+    will-change:left, top, transform;
+  }
+  #bubble.show{ opacity:1; transform:translate(-50%,-100%) scale(1); }
+  #bubble:after{
+    content:""; position:absolute; left:50%; bottom:-7px; width:15px; height:15px;
+    transform:translateX(-50%) rotate(45deg); background:#f5ecd9; border-radius:3px;
+    box-shadow:3px 3px 6px rgba(0,0,0,.07);
+  }
+  #bubble .b-title{
+    font-size:12px; font-weight:700; letter-spacing:.06em; color:#8a5a2b; margin-bottom:4px;
+    display:flex; align-items:center; gap:6px;
+  }
+  #bubble .b-title i{
+    width:6px; height:6px; border-radius:50%; background:#ffb45e;
+    box-shadow:0 0 8px rgba(255,180,94,.85); display:inline-block; font-style:normal;
+  }
+  #bubble .b-text{ font-size:12.8px; line-height:1.65; color:#4a3d2a; }
+
+  /* ---------------- 载入 / 错误 ---------------- */
+  #loader{
+    position:fixed; inset:0; z-index:40; display:grid; place-items:center;
+    background:radial-gradient(circle at 50% 38%, #17253f 0%, #0a1120 55%, #05080f 100%);
+    transition:opacity .85s ease; color:#cfe3f7;
+  }
+  #loader.hide{ opacity:0; pointer-events:none; }
+  .load-box{ text-align:center; }
+  .spin{
+    width:54px; height:54px; margin:0 auto 18px; border-radius:50%;
+    background:conic-gradient(from 0deg, rgba(143,216,255,0) 0deg, rgba(143,216,255,.9) 240deg, rgba(143,216,255,0) 360deg);
+    -webkit-mask:radial-gradient(circle, transparent 56%, #000 57%);
+    mask:radial-gradient(circle, transparent 56%, #000 57%);
+    animation:spin 1.15s linear infinite;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  .load-box h1{ font-size:15px; font-weight:500; letter-spacing:.2em; margin:0 0 7px; color:#dcecff; }
+  .load-box p{ margin:0; font-size:12px; color:#7f99b8; letter-spacing:.06em; }
+
+  #error{
+    position:fixed; inset:0; z-index:50; display:none; place-items:center; padding:26px;
+    background:rgba(5,9,16,.95); text-align:center;
+  }
+  #error .card{
+    max-width:430px; padding:26px 26px 22px; border-radius:18px;
+    border:1px solid rgba(255,140,140,.28); background:rgba(30,16,20,.7);
+    box-shadow:0 24px 60px rgba(0,0,0,.55);
+  }
+  #error h2{ margin:0 0 10px; font-size:16px; color:#ffc9c9; letter-spacing:.08em; font-weight:600; }
+  #error p{ margin:0 0 18px; font-size:13px; line-height:1.8; color:#c9b6b6; }
+  #error button{
+    font:inherit; font-size:13px; padding:9px 22px; border-radius:10px; cursor:pointer;
+    color:#fff0f0; background:rgba(255,120,120,.18); border:1px solid rgba(255,140,140,.5);
+  }
+  #error button:hover{ background:rgba(255,120,120,.3); }
+
+  @media (max-width: 720px){
+    #panel{ width:236px; top:12px; right:12px; padding:12px 13px; }
+    .time-read b{ font-size:20px; }
+    #hint{ left:12px; right:12px; bottom:12px; font-size:11.5px; text-align:center; }
+    .wx button span{ font-size:11.5px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+
+<div id="hint">
+  拖拽旋转 · 滚轮缩放 · <b>点击风车</b> 加速 · <b>点击火车</b> 鸣笛 · <b>点击小屋</b> 看看居民在忙什么
+</div>
+
+<div id="panel">
+  <div class="panel-head"><span class="dot"></span><span>小镇控制台</span></div>
+
+  <div class="time-read"><b id="clock">09:30</b><span id="phase">上午</span></div>
+  <input id="time" type="range" min="0" max="24" step="0.02" value="9.5" aria-label="时间轴" />
+  <div class="chips">
+    <button data-jump="6.8">清晨</button>
+    <button data-jump="12.4">正午</button>
+    <button data-jump="18.6">黄昏</button>
+    <button data-jump="22.4">深夜</button>
+  </div>
+
+  <div class="divider"></div>
+  <div class="sub-label">天气与生态</div>
+  <div class="wx" id="wx">
+    <button class="on" data-wx="sunny">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.3 5.3l1.9 1.9M16.8 16.8l1.9 1.9M18.7 5.3l-1.9 1.9M7.2 16.8l-1.9 1.9"/></svg>
+      <span>晴天</span>
+    </button>
+    <button data-wx="rain">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 15.5a4 4 0 0 1-.3-8 5.4 5.4 0 0 1 10.4 1.2A3.5 3.5 0 0 1 17 15.5"/><path d="M8.4 18.2l-1 2.4M12 18.2l-1 2.4M15.6 18.2l-1 2.4"/></svg>
+      <span>下雨</span>
+    </button>
+    <button data-wx="snow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9M9.4 5.2L12 7.6l2.6-2.4M9.4 18.8L12 16.4l2.6 2.4"/></svg>
+      <span>飘雪</span>
+    </button>
+    <button data-wx="firefly">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="9" r="1.9"/><circle cx="16.4" cy="13.6" r="1.4"/><circle cx="11" cy="17.6" r="1.1"/><path d="M8 3.4v1.6M17.6 8l1.2-1M6.6 15.2l-1.3.9"/></svg>
+      <span>萤火虫之夜</span>
+    </button>
+  </div>
+
+  <div class="panel-foot">
+    <small>程序化生成 · 无外部贴图</small>
+    <button id="reset-view">复位视角</button>
+  </div>
+</div>
+
+<div id="bubble">
+  <div class="b-title"><i></i><span class="b-name"></span></div>
+  <div class="b-text"></div>
+</div>
+
+<div id="loader">
+  <div class="load-box">
+    <div class="spin"></div>
+    <h1>正在搭建悬浮岛</h1>
+    <p id="loader-tip">堆石头 · 铺铁轨 · 点路灯</p>
+  </div>
+</div>
+
+<div id="error">
+  <div class="card">
+    <h2>场景未能启动</h2>
+    <p id="error-msg">Three.js 资源加载失败，或者当前浏览器不支持 WebGL。请检查网络后重试，或更换到最新版 Chrome / Edge / Firefox。</p>
+    <button onclick="location.reload()">重新加载</button>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   悬浮岛 · 活体 3D 微缩小镇
+   全部几何体 / 贴图 / 音效由代码在运行时生成，唯一的依赖是 Three.js。
+   ========================================================================= */
+window.__FI_START__ = function (THREE) {
+  'use strict';
+
+  /* ------------------------------------------------------------------ 基础工具 */
+  var TAU = Math.PI * 2;
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(e0, e1, x) {
+    var t = clamp((x - e0) / (e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  var _seed = 20240517 >>> 0;
+  function rnd() {
+    _seed = (_seed * 1664525 + 1013904223) >>> 0;
+    return _seed / 4294967296;
+  }
+  function rr(a, b) { return a + rnd() * (b - a); }
+  function pick(arr) { return arr[Math.floor(rnd() * arr.length) % arr.length]; }
+
+  var canvas = document.getElementById('scene');
+  var loaderEl = document.getElementById('loader');
+  var errorEl = document.getElementById('error');
+  var errorMsgEl = document.getElementById('error-msg');
+
+  function fail(msg) {
+    if (loaderEl) loaderEl.classList.add('hide');
+    if (errorEl) errorEl.style.display = 'grid';
+    if (msg && errorMsgEl) errorMsgEl.textContent = msg;
+  }
+
+  /* ------------------------------------------------------------------ 渲染器 */
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance'
+    });
+  } catch (e) {
+    fail('当前浏览器无法创建 WebGL 上下文，请开启硬件加速或更换浏览器后重试。');
+    return;
+  }
+  var DPR = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(DPR);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+  } else if ('outputEncoding' in renderer) {
+    renderer.outputEncoding = THREE.sRGBEncoding;
+  }
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.96;
+
+  var scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xbfdcf0, 52, 210);
+  var camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 900);
+
+  /* ------------------------------------------------------------------ 相机控制 */
+  var camTarget = new THREE.Vector3(0, -1.2, 0);
+  var cam = {
+    theta: 0.72, phi: 0.95, radius: 24.0,
+    tTheta: 0.68, tPhi: 1.11, tRadius: 28.5
+  };
+  var DEFAULT_CAM = { theta: 0.72, phi: 0.95, radius: 24.0 };
+
+  var _sph = new THREE.Spherical();
+  function applyCamera() {
+    _sph.set(cam.radius, cam.phi, cam.theta);
+    camera.position.setFromSpherical(_sph).add(camTarget);
+    camera.lookAt(camTarget);
+  }
+  applyCamera();
+
+  /* ------------------------------------------------------------------ 灯光 */
+  var sunLight = new THREE.DirectionalLight(0xfff2d8, 1.2);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.width = 2048;
+  sunLight.shadow.mapSize.height = 2048;
+  sunLight.shadow.camera.left = -13;
+  sunLight.shadow.camera.right = 13;
+  sunLight.shadow.camera.top = 13;
+  sunLight.shadow.camera.bottom = -13;
+  sunLight.shadow.camera.near = 0.5;
+  sunLight.shadow.camera.far = 110;
+  sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.normalBias = 0.028;
+  sunLight.shadow.camera.updateProjectionMatrix();
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  var hemi = new THREE.HemisphereLight(0xa8d2f5, 0x55603c, 0.6);
+  scene.add(hemi);
+
+  var nightFill = new THREE.PointLight(0x6f8fd8, 0, 40);
+  nightFill.position.set(-6, 9, -4);
+  scene.add(nightFill);
+
+  /* ------------------------------------------------------------------ 程序化贴图 */
+  function makeCanvas2D(w, h) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    return c;
+  }
+  function finishTexture(tex, repeatX, repeatY) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    if (repeatX || repeatY) tex.repeat.set(repeatX || 1, repeatY || 1);
+    if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    else tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function waterTexture() {
+    var s = 256, c = makeCanvas2D(s, s), g = c.getContext('2d');
+    var bg = g.createLinearGradient(0, 0, 0, s);
+    bg.addColorStop(0, '#3c8fb5');
+    bg.addColorStop(0.5, '#2f7ba4');
+    bg.addColorStop(1, '#3c8fb5');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, s, s);
+    for (var i = 0; i < 70; i++) {
+      var y = Math.random() * s;
+      g.beginPath();
+      g.strokeStyle = 'rgba(200,240,255,' + (0.035 + Math.random() * 0.15).toFixed(3) + ')';
+      g.lineWidth = 0.8 + Math.random() * 3.2;
+      g.moveTo(-12, y);
+      for (var x = -12; x <= s + 12; x += 12) {
+        g.lineTo(x, y + Math.sin(x * 0.052 + i * 1.7) * 5 + Math.sin(x * 0.017 + i * 0.9) * 3);
+      }
+      g.stroke();
+    }
+    for (var j = 0; j < 26; j++) {
+      g.strokeStyle = 'rgba(255,255,255,' + (0.05 + Math.random() * 0.12).toFixed(3) + ')';
+      g.lineWidth = 0.6 + Math.random() * 1.4;
+      g.beginPath();
+      var yy = Math.random() * s;
+      g.moveTo(Math.random() * s, yy);
+      g.bezierCurveTo(
+        Math.random() * s, yy + 8,
+        Math.random() * s, yy - 8,
+        Math.random() * s, yy + 2
+      );
+      g.stroke();
+    }
+    return finishTexture(new THREE.CanvasTexture(c), 1, 1);
+  }
+
+  function cobbleTexture() {
+    var s = 256, c = makeCanvas2D(s, s), g = c.getContext('2d');
+    g.fillStyle = '#a99f90';
+    g.fillRect(0, 0, s, s);
+    for (var i = 0; i < 160; i++) {
+      var w = 14 + Math.random() * 20, h = 11 + Math.random() * 16;
+      var x = Math.random() * s, y = Math.random() * s;
+      var v = 150 + Math.floor(Math.random() * 62);
+      g.fillStyle = 'rgb(' + v + ',' + (v - 6) + ',' + (v - 16) + ')';
+      g.beginPath();
+      var r = 4;
+      g.moveTo(x + r, y);
+      g.lineTo(x + w - r, y);
+      g.quadraticCurveTo(x + w, y, x + w, y + r);
+      g.lineTo(x + w, y + h - r);
+      g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      g.lineTo(x + r, y + h);
+      g.quadraticCurveTo(x, y + h, x, y + h - r);
+      g.lineTo(x, y + r);
+      g.quadraticCurveTo(x, y, x + r, y);
+      g.closePath();
+      g.fill();
+    }
+    for (var k = 0; k < 900; k++) {
+      g.fillStyle = 'rgba(90,84,74,' + (Math.random() * 0.16).toFixed(3) + ')';
+      g.fillRect(Math.random() * s, Math.random() * s, 1.4, 1.4);
+    }
+    return finishTexture(new THREE.CanvasTexture(c), 3, 3);
+  }
+
+  /* 云海：圆形云盘，边缘用径向遮罩淡出，避免出现生硬的贴图边界 */
+  function cloudSeaTexture() {
+    var s = 1024, c = makeCanvas2D(s, s), g = c.getContext('2d');
+    g.clearRect(0, 0, s, s);
+    function blob(x, y, r, col, alpha) {
+      var grd = g.createRadialGradient(x, y, 0, x, y, r);
+      grd.addColorStop(0, 'rgba(' + col + ',' + alpha.toFixed(3) + ')');
+      grd.addColorStop(0.42, 'rgba(' + col + ',' + (alpha * 0.6).toFixed(3) + ')');
+      grd.addColorStop(1, 'rgba(' + col + ',0)');
+      g.fillStyle = grd;
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+    }
+    for (var b0 = 0; b0 < 120; b0++) {
+      var a0 = Math.random() * TAU;
+      var rad0 = Math.pow(Math.random(), 0.6) * s * 0.46;
+      blob(s / 2 + Math.cos(a0) * rad0, s / 2 + Math.sin(a0) * rad0,
+        34 + Math.random() * 110, '150,178,206', 0.07 + Math.random() * 0.12);
+    }
+    for (var i = 0; i < 340; i++) {
+      var a = Math.random() * TAU;
+      var rad = Math.pow(Math.random(), 0.62) * s * 0.47;
+      var x = s / 2 + Math.cos(a) * rad;
+      var y = s / 2 + Math.sin(a) * rad * 0.98;
+      var r = 20 + Math.random() * 92;
+      var alpha = 0.16 + Math.random() * 0.46;
+      blob(x, y, r, '255,255,255', alpha);
+    }
+    g.globalCompositeOperation = 'destination-in';
+    var mask = g.createRadialGradient(s / 2, s / 2, s * 0.06, s / 2, s / 2, s * 0.5);
+    mask.addColorStop(0, 'rgba(0,0,0,1)');
+    mask.addColorStop(0.66, 'rgba(0,0,0,0.92)');
+    mask.addColorStop(0.86, 'rgba(0,0,0,0.35)');
+    mask.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = mask;
+    g.fillRect(0, 0, s, s);
+    var tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function dotTexture(inner, outer, core) {
+    var s = 128, c = makeCanvas2D(s, s), g = c.getContext('2d');
+    var grd = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    grd.addColorStop(0, inner);
+    if (core != null) grd.addColorStop(core, inner);
+    grd.addColorStop(0.55, outer);
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(s / 2, s / 2, s / 2, 0, TAU);
+    g.fill();
+    var tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  var TEX = {
+    water: waterTexture(),
+    cobble: cobbleTexture(),
+    cloudSea: cloudSeaTexture(),
+    glow: dotTexture('rgba(255,255,255,1)', 'rgba(255,235,190,.35)'),
+    sun: dotTexture('rgba(255,255,255,1)', 'rgba(255,205,140,.4)', 0.16),
+    moon: dotTexture('rgba(240,248,255,1)', 'rgba(190,215,255,.26)', 0.34),
+    star: dotTexture('rgba(255,255,255,1)', 'rgba(200,225,255,.5)'),
+    smoke: dotTexture('rgba(255,255,255,.95)', 'rgba(230,240,255,.3)')
+  };
+
+  /* ------------------------------------------------------------------ 天空 / 星 / 日月 */
+  var skyMat = new THREE.ShaderMaterial({
+    uniforms: {
+      topColor: { value: new THREE.Color(0x4a86c8) },
+      bottomColor: { value: new THREE.Color(0xcfe6ff) },
+      offset: { value: 18.0 },
+      exponent: { value: 0.46 }
+    },
+    vertexShader: [
+      'varying vec3 vWorldPosition;',
+      'void main() {',
+      '  vec4 wp = modelMatrix * vec4(position, 1.0);',
+      '  vWorldPosition = wp.xyz;',
+      '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+      '}'
+    ].join('\n'),
+    fragmentShader: [
+      'uniform vec3 topColor;',
+      'uniform vec3 bottomColor;',
+      'uniform float offset;',
+      'uniform float exponent;',
+      'varying vec3 vWorldPosition;',
+      'void main() {',
+      '  float h = normalize(vWorldPosition + vec3(0.0, offset, 0.0)).y;',
+      '  float f = pow(clamp(h, 0.0, 1.0), exponent);',
+      '  vec3 c = mix(bottomColor, topColor, f);',
+      '  gl_FragColor = vec4(c, 1.0);',
+      '}'
+    ].join('\n'),
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false
+  });
+  var sky = new THREE.Mesh(new THREE.SphereGeometry(360, 32, 20), skyMat);
+  sky.renderOrder = -1000;
+  scene.add(sky);
+
+  /* 星空 */
+  var starGeo = new THREE.BufferGeometry();
+  var starCount = 1100;
+  var starPos = new Float32Array(starCount * 3);
+  for (var si = 0; si < starCount; si++) {
+    var u = Math.random() * TAU;
+    var v = Math.acos(Math.random() * 0.94 + 0.03);
+    var R = 300;
+    starPos[si * 3] = Math.sin(v) * Math.cos(u) * R;
+    starPos[si * 3 + 1] = Math.cos(v) * R * 0.94 + 8;
+    starPos[si * 3 + 2] = Math.sin(v) * Math.sin(u) * R;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  var starMat = new THREE.PointsMaterial({
+    size: 2.0, map: TEX.star, transparent: true, depthWrite: false, fog: false,
+    blending: THREE.AdditiveBlending, opacity: 0, sizeAttenuation: true, color: 0xdceaff
+  });
+  var stars = new THREE.Points(starGeo, starMat);
+  stars.frustumCulled = false;
+  scene.add(stars);
+
+  /* 太阳 / 月亮 */
+  var sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: TEX.sun, transparent: true, depthWrite: false, depthTest: true, fog: false,
+    blending: THREE.AdditiveBlending, color: 0xffffff
+  }));
+  sunSprite.scale.set(30, 30, 1);
+  sunSprite.renderOrder = -900;
+  scene.add(sunSprite);
+
+  var moonSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: TEX.moon, transparent: true, depthWrite: false, depthTest: true, fog: false,
+    blending: THREE.AdditiveBlending, color: 0xdce9ff
+  }));
+  moonSprite.scale.set(17, 17, 1);
+  moonSprite.renderOrder = -900;
+  scene.add(moonSprite);
+
+  /* 云海 */
+  var seaMats = [];
+  function buildCloudSea() {
+    var specs = [
+      { y: -19.2, r: 280, opacity: 0.42, speed: 0.006, scale: 1.0 },
+      { y: -23.6, r: 320, opacity: 0.34, speed: -0.0042, scale: 1.14 }
+    ];
+    for (var i = 0; i < specs.length; i++) {
+      var sp = specs[i];
+      var geo = new THREE.CircleGeometry(sp.r, 72);
+      var mat = new THREE.MeshBasicMaterial({
+        map: TEX.cloudSea, transparent: true, depthWrite: false,
+        opacity: sp.opacity, color: 0xffffff, side: THREE.DoubleSide
+      });
+      var m = new THREE.Mesh(geo, mat);
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = Math.random() * TAU;
+      m.position.y = sp.y;
+      m.scale.setScalar(sp.scale);
+      m.renderOrder = -800;
+      seaMats.push({ mesh: m, mat: mat, speed: sp.speed, baseOpacity: sp.opacity });
+      scene.add(m);
+    }
+  }
+  buildCloudSea();
+
+  /* 云朵团 */
+  var cloudGroups = [];
+  function buildCloudPuffs() {
+    var cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xf6f8ff, roughness: 1, metalness: 0, flatShading: false,
+      emissive: 0x30425e, emissiveIntensity: 0.28
+    });
+    for (var i = 0; i < 22; i++) {
+      var g = new THREE.Group();
+      var n = 3 + Math.floor(rnd() * 3);
+      for (var j = 0; j < n; j++) {
+        var geo = new THREE.IcosahedronGeometry(rr(0.55, 1.05), 1);
+        var mm = new THREE.Mesh(geo, cloudMat);
+        mm.position.set(rr(-1.5, 1.5), rr(-0.25, 0.35), rr(-0.9, 0.9));
+        mm.scale.y = rr(0.5, 0.72);
+        mm.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+        g.add(mm);
+      }
+      var ang = rr(0, TAU), rad = rr(15, 32);
+      g.position.set(Math.cos(ang) * rad, rr(-15.5, -7.5), Math.sin(ang) * rad);
+      g.scale.setScalar(rr(0.85, 1.7));
+      g.userData.bob = rnd() * TAU;
+      cloudGroups.push(g);
+      scene.add(g);
+    }
+  }
+  buildCloudPuffs();
+
+  /* 立体云海：实例化低模云团，铺在岛下，制造"悬浮在云上"的纵深 */
+  var cloudBank = null;
+  function buildCloudBank() {
+    var geo = new THREE.IcosahedronGeometry(1, 1);
+    var mat = new THREE.MeshStandardMaterial({
+      color: 0xe9f0fb, roughness: 1, metalness: 0,
+      emissive: 0x273a58, emissiveIntensity: 0.22
+    });
+    var COUNT = 210;
+    var inst = new THREE.InstancedMesh(geo, mat, COUNT);
+    inst.frustumCulled = false;
+    var m4 = new THREE.Matrix4();
+    var q = new THREE.Quaternion();
+    var e = new THREE.Euler();
+    var pos = new THREE.Vector3();
+    var scl = new THREE.Vector3();
+    for (var i = 0; i < COUNT; i++) {
+      var a = rnd() * TAU;
+      var rad = 14 + Math.pow(rnd(), 0.66) * 84;
+      var y = -23.5 - rnd() * 7.0 + Math.sin(a * 3.1) * 1.8;
+      var sc = 1.5 + rnd() * 2.8;
+      pos.set(Math.cos(a) * rad, y, Math.sin(a) * rad);
+      e.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      q.setFromEuler(e);
+      scl.set(sc, sc * 0.52, sc);
+      m4.compose(pos, q, scl);
+      inst.setMatrixAt(i, m4);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    scene.add(inst);
+    cloudBank = inst;
+  }
+  buildCloudBank();
+
+  /* ------------------------------------------------------------------ 材质库 */
+  var MAT = {
+    rock: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.96, metalness: 0 }),
+    soil: new THREE.MeshStandardMaterial({ color: 0x6a4f33, roughness: 1, flatShading: true }),
+    grass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide }),
+    trunk: new THREE.MeshStandardMaterial({ color: 0x7b5537, roughness: 1, flatShading: true }),
+    stone: new THREE.MeshStandardMaterial({ color: 0x9a968d, roughness: 0.95, flatShading: true }),
+    stoneDark: new THREE.MeshStandardMaterial({ color: 0x76736d, roughness: 0.95, flatShading: true }),
+    wood: new THREE.MeshStandardMaterial({ color: 0xb08a5c, roughness: 0.9, flatShading: true }),
+    metal: new THREE.MeshStandardMaterial({ color: 0x5b6470, roughness: 0.55, metalness: 0.35, flatShading: true }),
+    rail: new THREE.MeshStandardMaterial({ color: 0xc3ccd6, roughness: 0.42, metalness: 0.45 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xf4f2ea, roughness: 0.85, flatShading: true })
+  };
+  var leafMats = [
+    new THREE.MeshStandardMaterial({ color: 0x4c7d33, roughness: 1, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: 0x679c40, roughness: 1, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: 0x3c6b2d, roughness: 1, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: 0x82b14c, roughness: 1, flatShading: true }),
+    new THREE.MeshStandardMaterial({ color: 0x2f5f38, roughness: 1, flatShading: true })
+  ];
+
+  /* ------------------------------------------------------------------ 浮岛本体 */
+  var islandGroup = new THREE.Group();
+  scene.add(islandGroup);
+
+  function bump(worldX, worldZ) { return Math.sin(worldX * 0.55) * Math.cos(worldZ * 0.42) + Math.sin(worldX * 0.21 + worldZ * 0.33) * 0.7; }
+
+  function buildIslandRock() {
+    var geo = new THREE.CylinderGeometry(8.25, 0.55, 11.5, 28, 11, false);
+    geo.translate(0, -5.75, 0);
+    var pos = geo.attributes.position;
+    var colors = new Float32Array(pos.count * 3);
+    var cGrass = new THREE.Color(0x5e8c33).convertSRGBToLinear();
+    var cDirt = new THREE.Color(0x6d4f32).convertSRGBToLinear();
+    var cRock = new THREE.Color(0x5c574f).convertSRGBToLinear();
+    var cDeep = new THREE.Color(0x353d4c).convertSRGBToLinear();
+    var tmp = new THREE.Color();
+    for (var i = 0; i < pos.count; i++) {
+      var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      var depth = clamp(-y / 11.5, 0, 1);
+      var w = smoothstep(0, 0.2, depth);
+      var ang = Math.atan2(z, x);
+      var n = Math.sin(ang * 6.0 + y * 1.35) * 0.55
+            + Math.sin(ang * 13.0 - y * 2.15) * 0.28
+            + Math.sin(ang * 3.0 + y * 0.55) * 0.22;
+      var k = 1 + n * 0.3 * w;
+      pos.setXYZ(i, x * k, y + n * 0.45 * w * (0.4 + depth), z * k);
+      if (depth < 0.055) tmp.copy(cGrass);
+      else if (depth < 0.16) tmp.copy(cDirt).lerp(cRock, smoothstep(0.055, 0.16, depth) * 0.55);
+      else tmp.copy(cRock).lerp(cDeep, smoothstep(0.16, 0.72, depth));
+      var shade = 0.84 + (Math.sin(ang * 9 + y * 2.4) * 0.5 + 0.5) * 0.22;
+      colors[i * 3] = tmp.r * shade;
+      colors[i * 3 + 1] = tmp.g * shade;
+      colors[i * 3 + 2] = tmp.b * shade;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    var mesh = new THREE.Mesh(geo, MAT.rock);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    islandGroup.add(mesh);
+  }
+  buildIslandRock();
+
+  function buildSoilRing() {
+    var geo = new THREE.CylinderGeometry(8.52, 8.3, 1.15, 30, 1, true);
+    var mesh = new THREE.Mesh(geo, MAT.soil);
+    mesh.position.y = -0.56;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    islandGroup.add(mesh);
+
+    var bottom = new THREE.Mesh(new THREE.CircleGeometry(8.3, 30), MAT.soil);
+    bottom.rotation.x = Math.PI / 2;
+    bottom.position.y = -1.13;
+    islandGroup.add(bottom);
+  }
+  buildSoilRing();
+
+  function buildGrass() {
+    var rings = 11, segs = 84, R = 8.62;
+    var verts = [0, 0, 0];
+    var norms = [0, 1, 0];
+    var cols = [];
+    var cA = new THREE.Color(0x5c8e31).convertSRGBToLinear();
+    var cB = new THREE.Color(0x76ab41).convertSRGBToLinear();
+    var cC = new THREE.Color(0x3f6527).convertSRGBToLinear();
+    var c0 = cB.clone().lerp(cA, 0.4);
+    cols.push(c0.r, c0.g, c0.b);
+
+    for (var i = 1; i <= rings; i++) {
+      var rad = R * i / rings;
+      for (var j = 0; j < segs; j++) {
+        var a = j / segs * TAU;
+        var wob = (i === rings) ? (Math.sin(a * 7) * 0.1 + Math.sin(a * 17 + 1.2) * 0.055) : 0;
+        var r2 = rad + wob;
+        var y = Math.sin(a * 2.0 + rad * 0.62) * 0.028 + Math.sin(a * 5.0 + rad * 1.1) * 0.018;
+        verts.push(Math.cos(a) * r2, y, Math.sin(a) * r2);
+        norms.push(0, 1, 0);
+        var t = 0.5 + 0.5 * Math.sin(a * 3.0 + rad * 1.35) * Math.cos(a * 8.0 - rad * 0.7);
+        var cc = cA.clone().lerp(cC, t * 0.72).lerp(cB, Math.random() * 0.26);
+        cols.push(cc.r, cc.g, cc.b);
+      }
+    }
+    var idx = [];
+    for (var jj = 0; jj < segs; jj++) {
+      idx.push(0, 1 + jj, 1 + (jj + 1) % segs);
+    }
+    for (var ri = 1; ri < rings; ri++) {
+      var base = 1 + (ri - 1) * segs, next = 1 + ri * segs;
+      for (var k = 0; k < segs; k++) {
+        var k2 = (k + 1) % segs;
+        idx.push(base + k, next + k, next + k2);
+        idx.push(base + k, next + k2, base + k2);
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    geo.setIndex(idx);
+    var mesh = new THREE.Mesh(geo, MAT.grass);
+    mesh.receiveShadow = true;
+    islandGroup.add(mesh);
+  }
+  buildGrass();
+
+  /* 掉落的碎石 */
+  function buildDebris() {
+    var geo = new THREE.IcosahedronGeometry(1, 0);
+    for (var i = 0; i < 16; i++) {
+      var m = new THREE.Mesh(geo, MAT.stoneDark);
+      var a = rr(0, TAU);
+      var rad = rr(1.2, 4.6);
+      m.position.set(Math.cos(a) * rad, rr(-10.5, -6.5), Math.sin(a) * rad);
+      m.scale.set(rr(0.3, 0.95), rr(0.35, 0.9), rr(0.3, 0.95));
+      m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      m.castShadow = false;
+      islandGroup.add(m);
+    }
+  }
+  buildDebris();
+
+  /* ------------------------------------------------------------------ 河流 / 池塘 / 瀑布 */
+  var RIVER_PTS = [
+    [-0.65, 0.075, -3.15],
+    [-0.52, 0.075, -1.60],
+    [-1.00, 0.075, 0.20],
+    [-1.80, 0.075, 2.00],
+    [-2.70, 0.075, 3.60],
+    [-3.50, 0.075, 5.20],
+    [-3.92, 0.075, 6.45],
+    [-4.08, 0.075, 7.42]
+  ];
+  var riverCurve = new THREE.CatmullRomCurve3(
+    RIVER_PTS.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }),
+    false, 'catmullrom', 0.5
+  );
+  riverCurve.arcLengthDivisions = 600;
+
+  var POND = { x: -0.62, z: -3.55, r: 1.6 };
+
+  var waterMat = new THREE.MeshStandardMaterial({
+    map: TEX.water,
+    color: 0x9fe8ff,
+    transparent: true,
+    opacity: 0.94,
+    roughness: 0.18,
+    metalness: 0.18,
+    emissive: 0x0d3346,
+    emissiveIntensity: 0.5,
+    side: THREE.DoubleSide
+  });
+  var waterMatPond = waterMat.clone();
+  waterMatPond.map = TEX.water.clone();
+  waterMatPond.map.needsUpdate = true;
+  waterMatPond.map.wrapS = waterMatPond.map.wrapT = THREE.RepeatWrapping;
+  waterMatPond.map.repeat.set(2, 2);
+
+  function buildRibbon(curve, widthFn, yOff, mat, vScale, segs) {
+    segs = segs || 200;
+    var pos = [], uv = [], nor = [], idx = [];
+    for (var i = 0; i <= segs; i++) {
+      var t = i / segs;
+      var p = curve.getPointAt(t);
+      var tan = curve.getTangentAt(t);
+      var nx = -tan.z, nz = tan.x;
+      var len = Math.sqrt(nx * nx + nz * nz) || 1;
+      nx /= len; nz /= len;
+      var w = widthFn(t) * 0.5;
+      var y = p.y + yOff;
+      pos.push(p.x + nx * w, y, p.z + nz * w);
+      pos.push(p.x - nx * w, y, p.z - nz * w);
+      nor.push(0, 1, 0, 0, 1, 0);
+      var vv = t * (vScale || 4);
+      uv.push(0, vv, 1, vv);
+      if (i < segs) {
+        var a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  function buildRiver() {
+    var bank = buildRibbon(riverCurve, function (t) { return 1.95 + Math.sin(t * 7) * 0.18; }, 0.012,
+      new THREE.MeshStandardMaterial({ color: 0x6f6552, roughness: 1, side: THREE.DoubleSide }), 5, 200);
+    islandGroup.add(bank);
+
+    var river = buildRibbon(riverCurve, function (t) { return 1.28 + Math.sin(t * 6.2) * 0.22 + t * 0.32; }, 0.035,
+      waterMat, 6, 220);
+    islandGroup.add(river);
+
+    var pond = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 40), waterMatPond);
+    pond.rotation.x = -Math.PI / 2;
+    pond.position.set(POND.x, 0.048, POND.z);
+    islandGroup.add(pond);
+
+    var pondBank = new THREE.Mesh(new THREE.RingGeometry(POND.r * 0.99, POND.r * 1.24, 40),
+      new THREE.MeshStandardMaterial({ color: 0x6f6552, roughness: 1, side: THREE.DoubleSide, transparent: true }));
+    pondBank.rotation.x = -Math.PI / 2;
+    pondBank.position.set(POND.x, 0.03, POND.z);
+    islandGroup.add(pondBank);
+
+    /* 岸边小石头 */
+    var stoneGeo = new THREE.IcosahedronGeometry(1, 0);
+    for (var i = 0; i < 26; i++) {
+      var t = (i + 0.5) / 26;
+      var p = riverCurve.getPointAt(t);
+      var tan = riverCurve.getTangentAt(t);
+      var side = (i % 2 === 0) ? 1 : -1;
+      var nx = -tan.z * side, nz = tan.x * side;
+      var nl = Math.sqrt(nx * nx + nz * nz) || 1;
+      var off = (1.28 + Math.sin(t * 6.2) * 0.22 + t * 0.32) * 0.5 + 0.16;
+      var st = new THREE.Mesh(stoneGeo, MAT.stone);
+      st.position.set(p.x + nx / nl * off, 0.05, p.z + nz / nl * off);
+      var sc = rr(0.1, 0.26);
+      st.scale.set(sc, sc * 0.75, sc);
+      st.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      st.castShadow = true;
+      islandGroup.add(st);
+    }
+  }
+  buildRiver();
+
+  /* 瀑布 */
+  function buildWaterfall() {
+    var end = riverCurve.getPointAt(1);
+    var tan = riverCurve.getTangentAt(1);
+    var ang = Math.atan2(tan.x, tan.z);
+    var g = new THREE.Group();
+    var kk = 8.34 / Math.max(0.001, Math.sqrt(end.x * end.x + end.z * end.z));
+    g.position.set(end.x * kk, 0, end.z * kk);
+    g.rotation.y = ang;
+
+    var fallTex = waterMat.map.clone();
+    fallTex.needsUpdate = true;
+    fallTex.wrapS = fallTex.wrapT = THREE.RepeatWrapping;
+    fallTex.repeat.set(1.6, 3.4);
+    var mat = new THREE.MeshStandardMaterial({
+      map: fallTex, color: 0xd6f4ff, transparent: true, opacity: 0.72,
+      roughness: 0.22, metalness: 0.08, emissive: 0x2a7391, emissiveIntensity: 0.6,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+
+    /* 贴住岩壁的短瀑：上宽下窄，底部微微内收 */
+    var geo = new THREE.PlaneGeometry(1.28, 1.5, 1, 10);
+    var pos = geo.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var vy = pos.getY(i);
+      var k = (vy / 1.5) + 0.5;         /* 0=底 1=顶 */
+      pos.setX(i, pos.getX(i) * (0.55 + 0.45 * k));
+      pos.setZ(i, (1 - k) * -0.42);
+    }
+    geo.computeVertexNormals();
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(0, -0.74, 0.2);
+    g.add(mesh);
+
+    var lip = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 0.5), MAT.stone);
+    lip.position.set(0, 0.02, 0.16);
+    g.add(lip);
+
+    var foam = new THREE.Mesh(new THREE.SphereGeometry(0.42, 9, 7),
+      new THREE.MeshStandardMaterial({ color: 0xe6f3fa, roughness: 1, transparent: true, opacity: 0.42, flatShading: true }));
+    foam.position.set(0, -1.5, -0.05);
+    foam.scale.set(1.3, 0.55, 1.0);
+    g.add(foam);
+
+    var mist = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: TEX.smoke, color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false, fog: false
+    }));
+    mist.scale.set(2.2, 1.5, 1);
+    mist.position.set(0, -1.45, 0.1);
+    g.add(mist);
+
+    islandGroup.add(g);
+    return mat;
+  }
+  var waterfallMat = buildWaterfall();
+
+  /* ------------------------------------------------------------------ 铁轨 */
+  var TRACK_PTS = [
+    [6.40, 0.02, 0.00], [5.40, 0.02, 3.40], [2.60, 0.02, 5.90], [-0.20, 0.02, 6.50],
+    [-2.40, 0.08, 6.40], [-3.50, 0.34, 5.20], [-5.30, 0.08, 3.60], [-6.00, 0.02, 0.80],
+    [-5.20, 0.02, -2.40], [-2.60, 0.02, -5.20], [1.40, 0.02, -6.00], [4.60, 0.02, -4.20]
+  ];
+  var railCurve = new THREE.CatmullRomCurve3(
+    TRACK_PTS.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }),
+    true, 'catmullrom', 0.32
+  );
+  railCurve.arcLengthDivisions = 1600;
+  var RAIL_LEN = railCurve.getLength();
+  var railSamples = [];
+  for (var ri2 = 0; ri2 < 240; ri2++) railSamples.push(railCurve.getPointAt(ri2 / 240));
+
+  var BRIDGE_CENTER = new THREE.Vector3(-3.5, 0, 5.2);
+  var bridgeU = 0;
+  (function () {
+    var best = 1e9;
+    for (var i = 0; i < 600; i++) {
+      var p = railCurve.getPointAt(i / 600);
+      var d = (p.x - BRIDGE_CENTER.x) * (p.x - BRIDGE_CENTER.x) + (p.z - BRIDGE_CENTER.z) * (p.z - BRIDGE_CENTER.z);
+      if (d < best) { best = d; bridgeU = i / 600; }
+    }
+  })();
+
+  function basisFrom(tangent) {
+    var up = new THREE.Vector3(0, 1, 0);
+    var side = new THREE.Vector3().crossVectors(up, tangent).normalize();
+    var realUp = new THREE.Vector3().crossVectors(tangent, side).normalize();
+    return { side: side, up: realUp };
+  }
+
+  function buildTrack() {
+    var g = new THREE.Group();
+
+    /* 道砟 */
+    var ballast = buildRibbon(railCurve, function () { return 1.24; }, -0.03,
+      new THREE.MeshStandardMaterial({ color: 0x9c9488, roughness: 1, side: THREE.DoubleSide }), 8, 260);
+    g.add(ballast);
+
+    /* 枕木 */
+    var spacing = 0.62;
+    var count = Math.floor(RAIL_LEN / spacing);
+    var sleeperGeo = new THREE.BoxGeometry(1.02, 0.09, 0.2);
+    var sleepers = new THREE.InstancedMesh(sleeperGeo, MAT.wood, count);
+    var m4 = new THREE.Matrix4();
+    var q = new THREE.Quaternion();
+    var rotM = new THREE.Matrix4();
+    for (var i = 0; i < count; i++) {
+      var t = i / count;
+      var p = railCurve.getPointAt(t);
+      var tan = railCurve.getTangentAt(t);
+      var b = basisFrom(tan);
+      rotM.makeBasis(b.side, b.up, tan);
+      q.setFromRotationMatrix(rotM);
+      m4.compose(new THREE.Vector3(p.x, p.y - 0.02, p.z), q, new THREE.Vector3(1, 1, 1));
+      sleepers.setMatrixAt(i, m4);
+    }
+    sleepers.instanceMatrix.needsUpdate = true;
+    sleepers.frustumCulled = false;
+    sleepers.receiveShadow = true;
+    g.add(sleepers);
+
+    /* 双轨 */
+    [0.33, -0.33].forEach(function (offset) {
+      var pts = [];
+      for (var i = 0; i < 260; i++) {
+        var t = i / 260;
+        var p = railCurve.getPointAt(t);
+        var tan = railCurve.getTangentAt(t);
+        var b = basisFrom(tan);
+        pts.push(new THREE.Vector3(
+          p.x + b.side.x * offset,
+          p.y + 0.055,
+          p.z + b.side.z * offset
+        ));
+      }
+      var c = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
+      var tube = new THREE.Mesh(new THREE.TubeGeometry(c, 320, 0.048, 5, true), MAT.rail);
+      tube.castShadow = true;
+      g.add(tube);
+    });
+
+    islandGroup.add(g);
+  }
+  buildTrack();
+
+  /* ------------------------------------------------------------------ 石桥 */
+  function buildBridge() {
+    var t = bridgeU;
+    var p = railCurve.getPointAt(t);
+    var tan = railCurve.getTangentAt(t);
+    var ang = Math.atan2(tan.x, tan.z);
+
+    var g = new THREE.Group();
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = ang;
+
+    var stoneMat = new THREE.MeshStandardMaterial({ color: 0x8b8274, roughness: 0.95, flatShading: true });
+    var stoneMat2 = new THREE.MeshStandardMaterial({ color: 0x736b5f, roughness: 0.98, flatShading: true });
+
+    /* 桥面 */
+    var deck = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.14, 3.7), stoneMat);
+    deck.position.y = 0.36;
+    deck.castShadow = true;
+    deck.receiveShadow = true;
+    g.add(deck);
+
+    /* 桥台 */
+    [-1.56, 1.56].forEach(function (z) {
+      var pier = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.4, 0.34), stoneMat2);
+      pier.position.set(0, 0.18, z);
+      pier.castShadow = true;
+      pier.receiveShadow = true;
+      g.add(pier);
+    });
+
+    /* 拱 */
+    var arch = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.15, 6, 18, Math.PI), stoneMat2);
+    arch.rotation.y = Math.PI / 2;
+    arch.scale.y = 0.52;
+    arch.position.set(0, 0.06, 0);
+    arch.castShadow = true;
+    g.add(arch);
+
+    /* 栏杆：矮墙 + 立柱，读起来才像桥 */
+    [-0.79, 0.79].forEach(function (x) {
+      var cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 3.8), stoneMat2);
+      cap.position.set(x, 0.72, 0);
+      cap.castShadow = true;
+      g.add(cap);
+      for (var pi = -3; pi <= 3; pi++) {
+        var post = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.11), stoneMat);
+        post.position.set(x, 0.53, pi * 0.54);
+        post.castShadow = true;
+        g.add(post);
+      }
+      var endA = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 0.2), stoneMat);
+      endA.position.set(x, 0.5, -1.82);
+      endA.castShadow = true;
+      g.add(endA);
+      var endB = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.5, 0.2), stoneMat);
+      endB.position.set(x, 0.5, 1.82);
+      endB.castShadow = true;
+      g.add(endB);
+    });
+
+    islandGroup.add(g);
+  }
+  buildBridge();
+
+  /* ------------------------------------------------------------------ 小火车 */
+  var trainGroup = new THREE.Group();
+  islandGroup.add(trainGroup);
+  var trainCars = [];
+
+  function wheel(x, y, z, r) {
+    var w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.08, 10), new THREE.MeshStandardMaterial({ color: 0x2f333c, roughness: 0.7, flatShading: true }));
+    w.rotation.z = Math.PI / 2;
+    w.position.set(x, y, z);
+    w.castShadow = true;
+    return w;
+  }
+
+  function buildLocomotive() {
+    var g = new THREE.Group();
+    var bodyMat = new THREE.MeshStandardMaterial({ color: 0xc4514a, roughness: 0.62, flatShading: true });
+    var darkMat = new THREE.MeshStandardMaterial({ color: 0x3a4150, roughness: 0.75, flatShading: true });
+    var brassMat = new THREE.MeshStandardMaterial({ color: 0xe0b566, roughness: 0.4, metalness: 0.4, flatShading: true });
+
+    var chassis = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 1.75), darkMat);
+    chassis.position.y = 0.2;
+    chassis.castShadow = true;
+    g.add(chassis);
+
+    var boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 1.02, 12), bodyMat);
+    boiler.rotation.x = Math.PI / 2;
+    boiler.position.set(0, 0.5, 0.2);
+    boiler.castShadow = true;
+    g.add(boiler);
+
+    var nose = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.24, 0.16, 12), brassMat);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 0.5, 0.76);
+    g.add(nose);
+
+    var cabin = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.52, 0.62), bodyMat);
+    cabin.position.set(0, 0.55, -0.55);
+    cabin.castShadow = true;
+    g.add(cabin);
+
+    var roof = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.08, 0.72), darkMat);
+    roof.position.set(0, 0.85, -0.55);
+    roof.castShadow = true;
+    g.add(roof);
+
+    var chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.3, 8), darkMat);
+    chimney.position.set(0, 0.85, 0.52);
+    chimney.castShadow = true;
+    g.add(chimney);
+
+    var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0xfff0c0, emissive: 0xffcf70, emissiveIntensity: 1.4 }));
+    lamp.position.set(0, 0.72, 0.72);
+    g.add(lamp);
+
+    var cow = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.3, 4), darkMat);
+    cow.rotation.x = -Math.PI / 2;
+    cow.rotation.y = Math.PI / 4;
+    cow.position.set(0, 0.22, 0.94);
+    g.add(cow);
+
+    g.add(wheel(0.4, 0.15, 0.52, 0.14));
+    g.add(wheel(-0.4, 0.15, 0.52, 0.14));
+    g.add(wheel(0.4, 0.15, -0.18, 0.17));
+    g.add(wheel(-0.4, 0.15, -0.18, 0.17));
+    g.add(wheel(0.4, 0.15, -0.72, 0.13));
+    g.add(wheel(-0.4, 0.15, -0.72, 0.13));
+
+    return g;
+  }
+
+  function buildWagon(color) {
+    var g = new THREE.Group();
+    var mat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.7, flatShading: true });
+    var darkMat = new THREE.MeshStandardMaterial({ color: 0x3a4150, roughness: 0.75, flatShading: true });
+
+    var body = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.4, 1.1), mat);
+    body.position.y = 0.42;
+    body.castShadow = true;
+    g.add(body);
+
+    var roof = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 1.2), darkMat);
+    roof.position.y = 0.66;
+    roof.castShadow = true;
+    g.add(roof);
+
+    var base = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.1, 1.2), darkMat);
+    base.position.y = 0.2;
+    g.add(base);
+
+    for (var i = -1; i <= 1; i += 2) {
+      g.add(wheel(0.38, 0.14, i * 0.38, 0.13));
+      g.add(wheel(-0.38, 0.14, i * 0.38, 0.13));
+    }
+    return g;
+  }
+
+  var locomotive = buildLocomotive();
+  locomotive.userData.pick = { type: 'train' };
+  trainGroup.add(locomotive);
+  trainCars.push({ mesh: locomotive, offset: 0.0 });
+
+  var wagonColors = [0x4d7f9b, 0x7f6a4d, 0x547a55];
+  for (var wi = 0; wi < 3; wi++) {
+    var wg = buildWagon(wagonColors[wi]);
+    wg.userData.pick = { type: 'train' };
+    trainGroup.add(wg);
+    trainCars.push({ mesh: wg, offset: 1.85 * (wi + 1) });
+  }
+
+  /* 蒸汽粒子 */
+  var STEAM_COUNT = 260;
+  var steamGeo = new THREE.BufferGeometry();
+  var steamPos = new Float32Array(STEAM_COUNT * 3);
+  var steamAlpha = new Float32Array(STEAM_COUNT);
+  var steamSize = new Float32Array(STEAM_COUNT);
+  var steamVel = new Float32Array(STEAM_COUNT * 3);
+  var steamLife = new Float32Array(STEAM_COUNT);
+  var steamMax = new Float32Array(STEAM_COUNT);
+  for (var sp = 0; sp < STEAM_COUNT; sp++) {
+    steamPos[sp * 3 + 1] = -999;
+    steamSize[sp] = 0;
+  }
+  steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos, 3));
+  steamGeo.setAttribute('aAlpha', new THREE.BufferAttribute(steamAlpha, 1));
+  steamGeo.setAttribute('aSize', new THREE.BufferAttribute(steamSize, 1));
+
+  function particleMaterial(color, opacity, stretch, core, blending) {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(color) },
+        uOpacity: { value: opacity },
+        uStretch: { value: stretch },
+        uCore: { value: core },
+        uScale: { value: 1000 }
+      },
+      vertexShader: [
+        'attribute float aAlpha;',
+        'attribute float aSize;',
+        'uniform float uScale;',
+        'varying float vA;',
+        'void main() {',
+        '  vA = aAlpha;',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = aSize * uScale / max(-mv.z, 0.15);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColor;',
+        'uniform float uOpacity;',
+        'uniform float uStretch;',
+        'uniform float uCore;',
+        'varying float vA;',
+        'void main() {',
+        '  vec2 p = gl_PointCoord - 0.5;',
+        '  p.x *= uStretch;',
+        '  float d = length(p);',
+        '  float a = (1.0 - smoothstep(uCore, 0.5, d)) * vA * uOpacity;',
+        '  if (a <= 0.004) discard;',
+        '  gl_FragColor = vec4(uColor, a);',
+        '}'
+      ].join('\n'),
+      transparent: true,
+      depthWrite: false,
+      blending: blending || THREE.NormalBlending
+    });
+  }
+
+  var steamMat = particleMaterial(0xffffff, 0.62, 1.0, 0.0, THREE.NormalBlending);
+  var steamPoints = new THREE.Points(steamGeo, steamMat);
+  steamPoints.frustumCulled = false;
+  scene.add(steamPoints);
+
+  var steamCursor = 0;
+  var steamTimer = 0;
+  var _chimney = new THREE.Vector3();
+  var _tmpV = new THREE.Vector3();
+  var _tmpV2 = new THREE.Vector3();
+
+  function emitSteam(x, y, z, strength) {
+    var i = steamCursor;
+    steamCursor = (steamCursor + 1) % STEAM_COUNT;
+    steamPos[i * 3] = x + rr(-0.06, 0.06);
+    steamPos[i * 3 + 1] = y;
+    steamPos[i * 3 + 2] = z + rr(-0.06, 0.06);
+    steamVel[i * 3] = rr(-0.22, 0.22);
+    steamVel[i * 3 + 1] = rr(0.7, 1.35) * strength;
+    steamVel[i * 3 + 2] = rr(-0.22, 0.22);
+    steamMax[i] = rr(0.9, 1.7);
+    steamLife[i] = steamMax[i];
+    steamSize[i] = rr(0.14, 0.24);
+  }
+
+  function updateSteam(dt) {
+    for (var i = 0; i < STEAM_COUNT; i++) {
+      if (steamLife[i] > 0) {
+        steamLife[i] -= dt;
+        if (steamLife[i] <= 0) {
+          steamAlpha[i] = 0;
+          steamSize[i] = 0;
+          steamPos[i * 3 + 1] = -999;
+          continue;
+        }
+        var k = steamLife[i] / steamMax[i];
+        steamPos[i * 3] += steamVel[i * 3] * dt;
+        steamPos[i * 3 + 1] += steamVel[i * 3 + 1] * dt;
+        steamPos[i * 3 + 2] += steamVel[i * 3 + 2] * dt;
+        steamVel[i * 3 + 1] += 0.35 * dt;
+        steamVel[i * 3] *= (1 - 0.7 * dt);
+        steamVel[i * 3 + 2] *= (1 - 0.7 * dt);
+        steamAlpha[i] = Math.pow(k, 0.75) * 0.72;
+        steamSize[i] += 0.28 * dt;
+      }
+    }
+    steamGeo.attributes.position.needsUpdate = true;
+    steamGeo.attributes.aAlpha.needsUpdate = true;
+    steamGeo.attributes.aSize.needsUpdate = true;
+    steamMat.uniforms.uOpacity.value = 0.62;
+  }
+
+  /* ------------------------------------------------------------------ 小船 */
+  function buildBoat(sail) {
+    var g = new THREE.Group();
+    var hullMat = new THREE.MeshStandardMaterial({ color: 0xa8763f, roughness: 0.8, flatShading: true });
+    var darkMat = new THREE.MeshStandardMaterial({ color: 0x6d4a2a, roughness: 0.9, flatShading: true });
+
+    var hull = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.18, 0.92), hullMat);
+    hull.position.y = 0.06;
+    hull.castShadow = true;
+    g.add(hull);
+
+    var bow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.34, 4), hullMat);
+    bow.rotation.x = -Math.PI / 2;
+    bow.rotation.y = Math.PI / 4;
+    bow.position.set(0, 0.06, 0.58);
+    bow.castShadow = true;
+    g.add(bow);
+
+    var stern = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.06), darkMat);
+    stern.position.set(0, 0.12, -0.46);
+    g.add(stern);
+
+    if (sail) {
+      var mast = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.8, 5), MAT.wood);
+      mast.position.set(0, 0.5, 0.05);
+      g.add(mast);
+      var sailGeo = new THREE.BufferGeometry();
+      sailGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+        0, 0.08, 0, 0, 0.82, 0, 0.42, 0.12, 0
+      ], 3));
+      sailGeo.computeVertexNormals();
+      var sailMesh = new THREE.Mesh(sailGeo, new THREE.MeshStandardMaterial({
+        color: 0xf7f0da, roughness: 0.9, side: THREE.DoubleSide, flatShading: true
+      }));
+      sailMesh.position.set(0, 0.12, 0.02);
+      sailMesh.castShadow = true;
+      g.add(sailMesh);
+    }
+    return g;
+  }
+
+  var boats = [];
+  function buildBoats() {
+    var b1 = buildBoat(false);
+    var b2 = buildBoat(false);
+    var b3 = buildBoat(true);
+    islandGroup.add(b1); islandGroup.add(b2); islandGroup.add(b3);
+    boats.push({ mesh: b1, curve: riverCurve, u: 0.10, from: 0.06, to: 0.38, dir: 1, speed: 0.045, y: 0.06 });
+    boats.push({ mesh: b2, curve: riverCurve, u: 0.78, from: 0.56, to: 0.86, dir: -1, speed: 0.035, y: 0.06 });
+    boats.push({ mesh: b3, pond: true, ang: 0, speed: 0.32, y: 0.07 });
+  }
+  buildBoats();
+
+  function updateBoats(dt, time) {
+    for (var i = 0; i < boats.length; i++) {
+      var b = boats[i];
+      if (b.pond) {
+        b.ang += dt * b.speed;
+        var rad = POND.r * 0.55;
+        b.mesh.position.set(POND.x + Math.cos(b.ang) * rad, b.y, POND.z + Math.sin(b.ang) * rad);
+        b.mesh.rotation.y = -b.ang + Math.PI;
+        b.mesh.rotation.z = Math.sin(time * 1.6 + i) * 0.05;
+        continue;
+      }
+      b.u += dt * b.speed * b.dir;
+      if (b.u > b.to) { b.u = b.to; b.dir = -1; }
+      if (b.u < b.from) { b.u = b.from; b.dir = 1; }
+      var p = b.curve.getPointAt(b.u);
+      var tan = b.curve.getTangentAt(b.u);
+      var ang = Math.atan2(tan.x, tan.z);
+      if (b.dir < 0) ang += Math.PI;
+      b.mesh.position.set(p.x, b.y + Math.sin(time * 2.2 + i * 2) * 0.012, p.z);
+      b.mesh.rotation.y = ang;
+      b.mesh.rotation.z = Math.sin(time * 2.6 + i) * 0.04;
+      b.mesh.rotation.x = Math.sin(time * 1.9 + i * 1.4) * 0.03;
+    }
+  }
+
+  /* ------------------------------------------------------------------ 房屋 */
+  function gableRoof(w, h, d) {
+    var hw = w / 2, hd = d / 2;
+    var A = [-hw, 0, hd], B = [hw, 0, hd], C = [hw, 0, -hd], D = [-hw, 0, -hd];
+    var E = [-hw, h, 0], F = [hw, h, 0];
+    var v = [];
+    function tri(p, q, r) { v.push(p[0], p[1], p[2], q[0], q[1], q[2], r[0], r[1], r[2]); }
+    tri(A, B, F); tri(A, F, E);
+    tri(C, D, E); tri(C, E, F);
+    tri(D, A, E);
+    tri(B, C, F);
+    tri(A, D, C); tri(A, C, B);
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  var wallColors = [0xf3e7d2, 0xecd9bd, 0xf7f0e2, 0xdfe6d5, 0xf1dcc6, 0xe8ddcb];
+  var roofColors = [0x8e3928, 0x6d2e23, 0x2f4a6b, 0x4a5c33, 0x7c3a2e, 0x22404f, 0x8a4a26];
+
+  var RESIDENTS = [
+    { name: '面包师阿岚', text: '正在数今天烤糊的第三个可颂，决定把它们叫做「焦糖限定款」。' },
+    { name: '老木匠温特', text: '刚给风车换上一片新叶片，此刻正靠在门边满意地打盹。' },
+    { name: '双胞胎小满和小雨', text: '在天台上比赛叠纸飞机，目前战绩是 17 比 17。' },
+    { name: '邮差图图', text: '把一封写给云朵的信塞进了门缝，等风来取。' },
+    { name: '画家米娅', text: '正把黄昏的颜色调淡一点，说这样晚饭会更香。' },
+    { name: '猫奶奶', text: '给窗台上的薄荷浇了第七勺水，猫咪在旁边监工。' },
+    { name: '钟表匠奥托', text: '把所有钟都拨慢了一分钟，理由是「这样周末会长一点」。' },
+    { name: '铁路员老柯', text: '数着今天经过的第 108 列小火车，并在本子上画了个小太阳。' },
+    { name: '草药师莉亚', text: '在屋顶晾晒会发光的蘑菇，今晚打算煮一锅星星汤。' },
+    { name: '小女孩可可', text: '把一只迷路的萤火虫送回了河对岸，来回跑了三趟。' },
+    { name: '钓鱼爷爷', text: '钓了一上午，钓上来一只旧水壶，决定把它当宠物养。' },
+    { name: '写歌的阿澈', text: '把火车鸣笛声录了下来，说要放进新歌的副歌里。' }
+  ];
+
+  var housePickables = [];
+  var windowMats = [];
+  var houses = [];
+
+  function buildHouse(cfg) {
+    var g = new THREE.Group();
+    var w = cfg.w, d = cfg.d, h = cfg.h, rh = cfg.rh;
+
+    var body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({
+      color: cfg.wall, roughness: 0.92, flatShading: true
+    }));
+    body.position.y = h / 2;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    g.add(body);
+
+    var roof = new THREE.Mesh(gableRoof(w * 1.18, rh, d * 1.18), new THREE.MeshStandardMaterial({
+      color: cfg.roof, roughness: 0.86, flatShading: true
+    }));
+    roof.position.y = h;
+    roof.castShadow = true;
+    roof.receiveShadow = true;
+    g.add(roof);
+
+    /* 窗户 */
+    var winBase = rr(0.7, 1.15);
+    var winMat = new THREE.MeshStandardMaterial({
+      color: 0x35405a, emissive: 0xffb463, emissiveIntensity: 0, roughness: 0.42, metalness: 0.1
+    });
+    windowMats.push({ mat: winMat, base: winBase });
+
+    function addWindow(x, y, z, ry, sw, sh) {
+      var frame = new THREE.Mesh(new THREE.PlaneGeometry(sw + 0.08, sh + 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x6c5842, roughness: 0.9, flatShading: true }));
+      frame.position.set(x, y, z);
+      frame.rotation.y = ry;
+      g.add(frame);
+
+      var win = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), winMat);
+      win.position.set(x, y, z);
+      win.rotation.y = ry;
+      win.translateZ(0.012);
+      g.add(win);
+    }
+
+    addWindow(-w * 0.24, h * 0.58, d / 2 + 0.012, 0, 0.27, 0.33);
+    addWindow(w * 0.24, h * 0.58, d / 2 + 0.012, 0, 0.27, 0.33);
+    addWindow(-w * 0.24, h * 0.22, d / 2 + 0.012, 0, 0.24, 0.28);
+    addWindow(w / 2 + 0.012, h * 0.5, 0, Math.PI / 2, 0.24, 0.28);
+    addWindow(-w / 2 - 0.012, h * 0.5, 0, -Math.PI / 2, 0.24, 0.28);
+
+    /* 门 */
+    var door = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.5, 0.05),
+      new THREE.MeshStandardMaterial({ color: 0x6a4a30, roughness: 0.9, flatShading: true }));
+    door.position.set(w * 0.22, 0.26, d / 2 + 0.03);
+    g.add(door);
+
+    var knob = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5),
+      new THREE.MeshStandardMaterial({ color: 0xe0c070, roughness: 0.35, metalness: 0.5 }));
+    knob.position.set(w * 0.22 + 0.08, 0.27, d / 2 + 0.06);
+    g.add(knob);
+
+    /* 烟囱 */
+    if (cfg.chimney) {
+      var ch = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.52, 0.2),
+        new THREE.MeshStandardMaterial({ color: 0x9c6b52, roughness: 0.95, flatShading: true }));
+      ch.position.set(w * 0.24, h + rh * 0.62, -d * 0.16);
+      ch.castShadow = true;
+      g.add(ch);
+      var cap = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.26), MAT.stoneDark);
+      cap.position.set(w * 0.24, h + rh * 0.62 + 0.28, -d * 0.16);
+      g.add(cap);
+    }
+
+    /* 门口台阶 */
+    var step = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.18), MAT.stone);
+    step.position.set(w * 0.22, 0.035, d / 2 + 0.09);
+    step.receiveShadow = true;
+    g.add(step);
+
+    g.position.set(cfg.x, 0, cfg.z);
+    g.rotation.y = cfg.rot;
+    g.userData.pick = { type: 'house', index: cfg.index };
+    islandGroup.add(g);
+
+    housePickables.push(g);
+    houses.push({
+      group: g,
+      index: cfg.index,
+      resident: RESIDENTS[cfg.index % RESIDENTS.length],
+      pos: new THREE.Vector3(cfg.x, h + rh + 0.9, cfg.z)
+    });
+  }
+
+  function distToRiver(x, z) {
+    var best = 1e9;
+    for (var i = 0; i < riverSamples.length; i++) {
+      var dx = riverSamples[i].x - x, dz = riverSamples[i].z - z;
+      var d = dx * dx + dz * dz;
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  }
+  var riverSamples = [];
+  for (var rs = 0; rs <= 200; rs++) riverSamples.push(riverCurve.getPointAt(rs / 200));
+
+  function distToRail(x, z) {
+    var best = 1e9;
+    for (var i = 0; i < railSamples.length; i++) {
+      var dx = railSamples[i].x - x, dz = railSamples[i].z - z;
+      var d = dx * dx + dz * dz;
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  }
+
+  function placeHouses() {
+    var placed = [];
+    var attempts = 0;
+    var wanted = 13;
+    while (placed.length < wanted && attempts < 3000) {
+      attempts++;
+      var a = rr(0, TAU);
+      var rad = rr(1.5, 5.0);
+      var x = Math.cos(a) * rad;
+      var z = Math.sin(a) * rad;
+      if (distToRiver(x, z) < 2.05) continue;
+      if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 1.45) continue;
+      if (distToRail(x, z) < 1.95) continue;
+      var ok = true;
+      for (var i = 0; i < placed.length; i++) {
+        if (Math.hypot(placed[i].x - x, placed[i].z - z) < 2.2) { ok = false; break; }
+      }
+      if (!ok) continue;
+      placed.push({ x: x, z: z });
+    }
+    for (var k = 0; k < placed.length; k++) {
+      var w = rr(1.25, 1.85);
+      var d = rr(1.1, 1.6);
+      var h = rr(0.95, 1.5);
+      buildHouse({
+        x: placed[k].x, z: placed[k].z,
+        w: w, d: d, h: h, rh: rr(0.55, 0.85),
+        wall: wallColors[Math.floor(rnd() * wallColors.length)],
+        roof: roofColors[Math.floor(rnd() * roofColors.length)],
+        rot: Math.atan2(-placed[k].x, -placed[k].z) + rr(-0.4, 0.4),
+        chimney: rnd() > 0.35,
+        index: k
+      });
+    }
+  }
+  placeHouses();
+
+  /* ------------------------------------------------------------------ 风车 */
+  var windmillGroup = new THREE.Group();
+  var windmillBlades = null;
+  var windmillBoost = 0;
+
+  function buildWindmill() {
+    windmillGroup.position.set(6.95, 0, -2.05);
+    windmillGroup.rotation.y = 0.72;
+
+    var stoneMat = new THREE.MeshStandardMaterial({ color: 0xcfc3ad, roughness: 0.95, flatShading: true });
+    var woodMat = new THREE.MeshStandardMaterial({ color: 0x8a5f3c, roughness: 0.9, flatShading: true });
+    var roofMat = new THREE.MeshStandardMaterial({ color: 0x9c453a, roughness: 0.85, flatShading: true });
+
+    var base = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.18, 0.6, 10), MAT.stone);
+    base.position.y = 0.3;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    windmillGroup.add(base);
+
+    var tower = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.92, 3.1, 10), stoneMat);
+    tower.position.y = 2.05;
+    tower.castShadow = true;
+    tower.receiveShadow = true;
+    windmillGroup.add(tower);
+
+    var band = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.66, 0.12, 10), woodMat);
+    band.position.y = 3.35;
+    windmillGroup.add(band);
+
+    var cap = new THREE.Mesh(new THREE.ConeGeometry(0.78, 0.78, 10), roofMat);
+    cap.position.y = 3.85;
+    cap.castShadow = true;
+    windmillGroup.add(cap);
+
+    var door = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.6, 0.1), woodMat);
+    door.position.set(0, 0.53, 0.92);
+    windmillGroup.add(door);
+
+    for (var i = 0; i < 3; i++) {
+      var win = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.26),
+        new THREE.MeshStandardMaterial({ color: 0x3a4762, emissive: 0xffb463, emissiveIntensity: 0, roughness: 0.5 }));
+      win.position.set(0, 2.3 + i * 0.55, 0.79 - i * 0.045);
+      windowMats.push({ mat: win.material, base: 0.8, isWindmill: true });
+      windmillGroup.add(win);
+    }
+
+    /* 叶片 */
+    windmillBlades = new THREE.Group();
+    windmillBlades.position.set(0, 3.42, 0.66);
+    var hub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.16, 10), woodMat);
+    hub.rotation.x = Math.PI / 2;
+    windmillBlades.add(hub);
+
+    var bladeMat = new THREE.MeshStandardMaterial({ color: 0xf0e2c2, roughness: 0.92, flatShading: true, side: THREE.DoubleSide });
+    var armMat = new THREE.MeshStandardMaterial({ color: 0x7d5836, roughness: 0.9, flatShading: true });
+    for (var b = 0; b < 4; b++) {
+      var arm = new THREE.Group();
+      arm.rotation.z = b * Math.PI / 2;
+      var spar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.1, 0.07), armMat);
+      spar.position.y = 1.05;
+      spar.castShadow = true;
+      arm.add(spar);
+      var sail = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 1.6), bladeMat);
+      sail.position.set(0.25, 1.14, 0.02);
+      sail.castShadow = true;
+      arm.add(sail);
+      /* 帆骨 */
+      for (var f = 0; f < 4; f++) {
+        var rib = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.03, 0.03), armMat);
+        rib.position.set(0.16, 0.55 + f * 0.4, 0.02);
+        arm.add(rib);
+      }
+      windmillBlades.add(arm);
+    }
+    windmillGroup.add(windmillBlades);
+
+    windmillGroup.userData.pick = { type: 'windmill' };
+    islandGroup.add(windmillGroup);
+  }
+  buildWindmill();
+
+  /* ------------------------------------------------------------------ 石桥旁的告示 / 小镇广场 */
+  function buildPlaza() {
+    var plaza = new THREE.Mesh(new THREE.CircleGeometry(2.15, 40),
+      new THREE.MeshStandardMaterial({ map: TEX.cobble, color: 0xd8d0c2, roughness: 0.95 }));
+    plaza.rotation.x = -Math.PI / 2;
+    plaza.position.set(2.3, 0.018, 0.15);
+    plaza.receiveShadow = true;
+    islandGroup.add(plaza);
+
+    var rim = new THREE.Mesh(new THREE.RingGeometry(2.15, 2.34, 40), MAT.stoneDark);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(2.3, 0.02, 0.15);
+    islandGroup.add(rim);
+
+    /* 喷泉 */
+    var fg = new THREE.Group();
+    fg.position.set(2.3, 0, 0.15);
+    var basin = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.24, 12), MAT.stone);
+    basin.position.y = 0.12;
+    basin.castShadow = true;
+    basin.receiveShadow = true;
+    fg.add(basin);
+    var water = new THREE.Mesh(new THREE.CircleGeometry(0.48, 14), waterMatPond);
+    water.rotation.x = -Math.PI / 2;
+    water.position.y = 0.235;
+    fg.add(water);
+    var column = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.55, 8), MAT.stone);
+    column.position.y = 0.44;
+    fg.add(column);
+    var bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 0.09, 10), MAT.stone);
+    bowl.position.y = 0.72;
+    bowl.castShadow = true;
+    fg.add(bowl);
+    islandGroup.add(fg);
+
+    /* 广场边的长椅与花坛 */
+    for (var i = 0; i < 3; i++) {
+      var a = i * TAU / 3 + 0.6;
+      var bx = 2.3 + Math.cos(a) * 1.72, bz = 0.15 + Math.sin(a) * 1.72;
+      var bench = new THREE.Group();
+      bench.position.set(bx, 0, bz);
+      bench.rotation.y = -a + Math.PI / 2;
+      var seat = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.2), MAT.wood);
+      seat.position.y = 0.22;
+      seat.castShadow = true;
+      bench.add(seat);
+      var back = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.04), MAT.wood);
+      back.position.set(0, 0.34, -0.09);
+      bench.add(back);
+      [-0.24, 0.24].forEach(function (lx) {
+        var leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.18), MAT.metal);
+        leg.position.set(lx, 0.11, 0);
+        bench.add(leg);
+      });
+      islandGroup.add(bench);
+    }
+  }
+  buildPlaza();
+
+  /* ------------------------------------------------------------------ 车站站台 */
+  function buildStation() {
+    var g = new THREE.Group();
+    g.position.set(0.85, 0, 7.15);
+    g.rotation.y = 0.06;
+
+    var platform = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.18, 0.95),
+      new THREE.MeshStandardMaterial({ color: 0x8e8577, roughness: 0.95, flatShading: true }));
+    platform.position.y = 0.09;
+    platform.castShadow = true;
+    platform.receiveShadow = true;
+    g.add(platform);
+
+    var edge = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.05, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0xe6d9a8, roughness: 0.9 }));
+    edge.position.set(0, 0.185, -0.43);
+    g.add(edge);
+
+    var hut = new THREE.Group();
+    hut.position.set(-1.05, 0, 0.52);
+    var hb = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.62, 0.6),
+      new THREE.MeshStandardMaterial({ color: 0xefdfc4, roughness: 0.92, flatShading: true }));
+    hb.position.y = 0.31;
+    hb.castShadow = true;
+    hut.add(hb);
+    var hr = new THREE.Mesh(gableRoof(0.86, 0.32, 0.72),
+      new THREE.MeshStandardMaterial({ color: 0x8f4a3c, roughness: 0.9, flatShading: true }));
+    hr.position.y = 0.62;
+    hr.castShadow = true;
+    hut.add(hr);
+    var hw = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2),
+      new THREE.MeshStandardMaterial({ color: 0x3a4762, emissive: 0xffb463, emissiveIntensity: 0, roughness: 0.5 }));
+    hw.position.set(0.1, 0.4, 0.305);
+    windowMats.push({ mat: hw.material, base: 1.0 });
+    hut.add(hw);
+    g.add(hut);
+
+    /* 站牌 */
+    var signPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.95, 6), MAT.metal);
+    signPost.position.set(0.75, 0.47, 0.55);
+    g.add(signPost);
+    var board = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.26, 0.04),
+      new THREE.MeshStandardMaterial({ color: 0x2f5d78, roughness: 0.85, flatShading: true }));
+    board.position.set(0.75, 0.92, 0.55);
+    board.castShadow = true;
+    g.add(board);
+
+    islandGroup.add(g);
+  }
+  buildStation();
+
+  /* ------------------------------------------------------------------ 路灯 */
+  var lampLights = [];
+  var lampMats = [];
+  function buildLamp(x, z, withLight) {
+    var g = new THREE.Group();
+    g.position.set(x, 0, z);
+
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.55, 6), MAT.metal);
+    pole.position.y = 0.78;
+    pole.castShadow = true;
+    g.add(pole);
+
+    var arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.05), MAT.metal);
+    arm.position.set(0.11, 1.55, 0);
+    g.add(arm);
+
+    var housing = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.14, 6), MAT.metal);
+    housing.position.set(0.22, 1.53, 0);
+    g.add(housing);
+
+    var glassMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3d6, emissive: 0xffcf78, emissiveIntensity: 0, roughness: 0.3,
+      transparent: true, opacity: 0.95
+    });
+    lampMats.push({ mat: glassMat, base: 2.6 });
+    var glass = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), glassMat);
+    glass.position.set(0.22, 1.43, 0);
+    g.add(glass);
+
+    var glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: TEX.glow, color: 0xffcf88, transparent: true, opacity: 0, depthWrite: false, fog: false,
+      blending: THREE.AdditiveBlending
+    }));
+    glow.scale.set(1.5, 1.5, 1);
+    glow.position.copy(glass.position);
+    g.add(glow);
+    lampMats.push({ sprite: glow, base: 0.85 });
+
+    if (withLight) {
+      var pl = new THREE.PointLight(0xffc074, 0, 6.5, 2);
+      pl.position.set(0.22, 1.43, 0);
+      g.add(pl);
+      lampLights.push(pl);
+    }
+
+    islandGroup.add(g);
+  }
+
+  (function placeLamps() {
+    var spots = [
+      [1.15, 2.45], [3.85, 2.15], [3.6, -1.6], [0.6, -1.35],
+      [-2.6, -0.4], [-1.9, 4.3], [-4.6, 2.0], [0.85, 6.55]
+    ];
+    for (var i = 0; i < spots.length; i++) {
+      var s = spots[i];
+      if (distToRiver(s[0], s[1]) < 1.05) continue;
+      if (distToRail(s[0], s[1]) < 1.05) continue;
+      buildLamp(s[0], s[1], i < 5);
+    }
+  })();
+
+  /* ------------------------------------------------------------------ 树木 / 灌木 / 花 */
+  function makeTree(kind, scale) {
+    var g = new THREE.Group();
+    var trunkH = kind === 0 ? 0.42 : 0.62;
+    var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * scale, 0.085 * scale, trunkH * scale, 6), MAT.trunk);
+    trunk.position.y = trunkH * scale * 0.5;
+    trunk.castShadow = true;
+    g.add(trunk);
+
+    var leaf = pick(leafMats);
+
+    if (kind === 0) {
+      for (var i = 0; i < 3; i++) {
+        var cone = new THREE.Mesh(new THREE.ConeGeometry((0.5 - i * 0.1) * scale, 0.62 * scale, 7), leaf);
+        cone.position.y = (0.5 + i * 0.32) * scale;
+        cone.rotation.y = rnd() * 3;
+        cone.castShadow = true;
+        g.add(cone);
+      }
+    } else if (kind === 1) {
+      var sph = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55 * scale, 0), leaf);
+      sph.position.y = (0.62 + 0.42) * scale;
+      sph.scale.y = 1.1;
+      sph.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      sph.castShadow = true;
+      g.add(sph);
+      var sph2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 * scale, 0), leaf);
+      sph2.position.set(0.26 * scale, 0.82 * scale, -0.16 * scale);
+      sph2.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      sph2.castShadow = true;
+      g.add(sph2);
+    } else {
+      for (var j = 0; j < 3; j++) {
+        var b = new THREE.Mesh(new THREE.IcosahedronGeometry(rr(0.3, 0.46) * scale, 0), leaf);
+        b.position.set(rr(-0.25, 0.25) * scale, (0.75 + j * 0.16) * scale, rr(-0.25, 0.25) * scale);
+        b.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+        b.castShadow = true;
+        g.add(b);
+      }
+    }
+    return g;
+  }
+
+  function scatterNature() {
+    var count = 0, tries = 0;
+    var trees = [];
+    while (count < 24 && tries < 3000) {
+      tries++;
+      var a = rr(0, TAU);
+      var rad = rr(0.9, 8.05);
+      var x = Math.cos(a) * rad, z = Math.sin(a) * rad;
+      if (distToRiver(x, z) < 2.0) continue;
+      if (distToRail(x, z) < 1.35) continue;
+      if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.6) continue;
+      if (Math.hypot(x - 2.3, z - 0.15) < 2.7) continue;
+      if (Math.hypot(x - 6.95, z + 2.05) < 1.7) continue;
+      if (Math.hypot(x - 0.85, z - 7.15) < 1.5) continue;
+      var ok = true;
+      for (var h = 0; h < houses.length; h++) {
+        if (Math.hypot(houses[h].group.position.x - x, houses[h].group.position.z - z) < 1.55) { ok = false; break; }
+      }
+      if (!ok) continue;
+      for (var t = 0; t < trees.length; t++) {
+        if (Math.hypot(trees[t].x - x, trees[t].z - z) < 1.05) { ok = false; break; }
+      }
+      if (!ok) continue;
+      var kind = rnd() < 0.42 ? 0 : (rnd() < 0.6 ? 1 : 2);
+      var scale = rr(0.62, 1.08);
+      var tree = makeTree(kind, scale);
+      tree.position.set(x, 0, z);
+      tree.rotation.y = rnd() * TAU;
+      islandGroup.add(tree);
+      trees.push({ x: x, z: z });
+      count++;
+    }
+
+    /* 灌木 */
+    var bushGeo = new THREE.IcosahedronGeometry(0.26, 0);
+    for (var i = 0; i < 34; i++) {
+      var ba = rr(0, TAU), br = rr(1.0, 8.3);
+      var bx = Math.cos(ba) * br, bz = Math.sin(ba) * br;
+      if (distToRiver(bx, bz) < 1.15 || distToRail(bx, bz) < 0.95) continue;
+      var bush = new THREE.Mesh(bushGeo, pick(leafMats));
+      bush.position.set(bx, 0.14, bz);
+      bush.scale.set(rr(0.7, 1.5), rr(0.5, 0.9), rr(0.7, 1.5));
+      bush.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      bush.castShadow = true;
+      islandGroup.add(bush);
+    }
+
+    /* 小花 */
+    var flowerColors = [0xffd76e, 0xff9db4, 0xfff3e0, 0xc5a3ff, 0xffb46e];
+    var flowerGeo = new THREE.IcosahedronGeometry(0.055, 0);
+    for (var f = 0; f < 60; f++) {
+      var fa = rr(0, TAU), fr = rr(1.2, 8.2);
+      var fx = Math.cos(fa) * fr, fz = Math.sin(fa) * fr;
+      if (distToRiver(fx, fz) < 1.05 || distToRail(fx, fz) < 0.85) continue;
+      var fm = new THREE.Mesh(flowerGeo, new THREE.MeshStandardMaterial({
+        color: pick(flowerColors), roughness: 0.7, emissive: 0x221100, emissiveIntensity: 0.2, flatShading: true
+      }));
+      fm.position.set(fx, 0.07, fz);
+      islandGroup.add(fm);
+    }
+  }
+  scatterNature();
+
+  /* ------------------------------------------------------------------ 迷你浮岛 */
+  function buildMiniIsland(pos, scale, rot) {
+    var g = new THREE.Group();
+    var geo = new THREE.ConeGeometry(1.0, 2.4, 8, 2);
+    geo.rotateX(Math.PI);
+    geo.translate(0, -1.2, 0);
+    var rock = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x7d7870, roughness: 1, flatShading: true }));
+    rock.castShadow = true;
+    g.add(rock);
+    var cap = new THREE.Mesh(new THREE.CylinderGeometry(1.03, 0.96, 0.16, 9),
+      new THREE.MeshStandardMaterial({ color: 0x8cbb5b, roughness: 1, flatShading: true }));
+    cap.position.y = 0.02;
+    cap.receiveShadow = true;
+    g.add(cap);
+    var tree = makeTree(rnd() < 0.5 ? 0 : 1, 0.7);
+    tree.position.y = 0.08;
+    g.add(tree);
+    var st = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 0), MAT.stone);
+    st.position.set(0.55, 0.14, 0.2);
+    st.castShadow = true;
+    g.add(st);
+
+    g.position.copy(pos);
+    g.scale.setScalar(scale);
+    g.rotation.y = rot || 0;
+    g.userData.baseY = pos.y;
+    g.userData.phase = rnd() * TAU;
+    islandGroup.add(g);
+    miniIslands.push(g);
+  }
+  var miniIslands = [];
+  buildMiniIsland(new THREE.Vector3(13.5, -6.2, 5.5), 1.1, 0.4);
+  buildMiniIsland(new THREE.Vector3(-12.4, -8.4, -3.2), 0.85, 1.9);
+  buildMiniIsland(new THREE.Vector3(8.4, -9.6, -9.4), 0.7, 3.2);
+
+  /* ------------------------------------------------------------------ 雨 / 雪 / 萤火虫 */
+  function makeField(count, color, opacity, stretch, core, blending, sizeMin, sizeMax) {
+    var geo = new THREE.BufferGeometry();
+    var pos = new Float32Array(count * 3);
+    var alpha = new Float32Array(count);
+    var size = new Float32Array(count);
+    for (var i = 0; i < count; i++) {
+      pos[i * 3] = rr(-13, 13);
+      pos[i * 3 + 1] = rr(-2, 18);
+      pos[i * 3 + 2] = rr(-13, 13);
+      alpha[i] = 1;
+      size[i] = rr(sizeMin, sizeMax);
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    var mat = particleMaterial(color, opacity, stretch, core, blending);
+    var pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.visible = false;
+    scene.add(pts);
+    return { geo: geo, mat: mat, pts: pts, pos: pos, alpha: alpha, size: size, count: count };
+  }
+
+  var rainField = makeField(1000, 0xd7ecff, 0.4, 9.0, 0.3, THREE.NormalBlending, 0.15, 0.27);
+  var snowField = makeField(760, 0xffffff, 0.92, 1.0, 0.12, THREE.NormalBlending, 0.14, 0.26);
+  var flyField = makeField(150, 0xffe98a, 0.95, 1.0, 0.0, THREE.AdditiveBlending, 0.16, 0.3);
+
+  var rainVel = [];
+  for (var rv = 0; rv < rainField.count; rv++) rainVel.push(15 + Math.random() * 9);
+  var snowPhase = [];
+  for (var sp2 = 0; sp2 < snowField.count; sp2++) snowPhase.push(Math.random() * TAU);
+  var flyHome = [];
+  for (var fh = 0; fh < flyField.count; fh++) {
+    var fa2 = Math.random() * TAU, fr2 = 1.2 + Math.random() * 6.6;
+    flyHome.push({
+      x: Math.cos(fa2) * fr2, z: Math.sin(fa2) * fr2,
+      y: 0.35 + Math.random() * 2.2,
+      r: 0.3 + Math.random() * 0.9,
+      speed: 0.25 + Math.random() * 0.6,
+      phase: Math.random() * TAU
+    });
+  }
+
+  /* ------------------------------------------------------------------ 环境关键帧 */
+  function K(t, top, bot, sun, sunI, hs, hg, hi, star, lamp) {
+    return {
+      t: t, top: top, bot: bot, sun: sun, sunI: sunI, hs: hs, hg: hg, hi: hi, star: star, lamp: lamp,
+      cTop: new THREE.Color(top), cBot: new THREE.Color(bot), cSun: new THREE.Color(sun),
+      cHs: new THREE.Color(hs), cHg: new THREE.Color(hg)
+    };
+  }
+  var KEYS = [
+    K(0.0, 0x070d20, 0x141f38, 0x8aa6dc, 0.58, 0x2b3a5e, 0x0d1220, 0.46, 1.00, 1.00),
+    K(4.6, 0x101a30, 0x2e2b46, 0x8a7fd0, 0.42, 0x2a3350, 0x11151f, 0.46, 0.80, 0.96),
+    K(5.8, 0x2c3f6b, 0x8a6272, 0xd08a8a, 0.60, 0x4a4a70, 0x201d24, 0.50, 0.35, 0.80),
+    K(6.8, 0x35527f, 0xf09a6c, 0xffc78f, 1.15, 0x55658c, 0x2a251c, 0.44, 0.06, 0.46),
+    K(9.5, 0x3a7fc4, 0x8fbde2, 0xfff3d9, 1.55, 0x6d97c4, 0x36422a, 0.5, 0.00, 0.00),
+    K(12.4, 0x1e6cbe, 0x7fb0da, 0xffffff, 1.72, 0x7ba6d0, 0x3c482a, 0.52, 0.00, 0.00),
+    K(16.0, 0x3f86c4, 0xf0c89b, 0xffe6b8, 1.48, 0x7799bf, 0x413826, 0.42, 0.00, 0.00),
+    K(18.6, 0x3f3468, 0xff9558, 0xff8f52, 1.02, 0x6e5c8c, 0x382e22, 0.46, 0.14, 0.40),
+    K(20.2, 0x1b2240, 0x6a4a6a, 0x9a7fd0, 0.46, 0x3d4468, 0x1c1a22, 0.48, 0.68, 0.88),
+    K(22.4, 0x070d20, 0x1a2946, 0x8aa6dc, 0.62, 0x2b3a5e, 0x0d1220, 0.44, 1.00, 1.00),
+    K(24.0, 0x070d20, 0x141f38, 0x8aa6dc, 0.58, 0x2b3a5e, 0x0d1220, 0.46, 1.00, 1.00)
+  ];
+
+  var ENV = {
+    top: new THREE.Color(), bot: new THREE.Color(), sun: new THREE.Color(),
+    hs: new THREE.Color(), hg: new THREE.Color(),
+    sunI: 1, hi: 0.6, star: 0, lamp: 0
+  };
+  function sampleEnv(t) {
+    var i = 0;
+    while (i < KEYS.length - 2 && t > KEYS[i + 1].t) i++;
+    var a = KEYS[i], b = KEYS[i + 1];
+    var span = Math.max(0.0001, b.t - a.t);
+    var k = clamp((t - a.t) / span, 0, 1);
+    ENV.top.copy(a.cTop).lerp(b.cTop, k);
+    ENV.bot.copy(a.cBot).lerp(b.cBot, k);
+    ENV.sun.copy(a.cSun).lerp(b.cSun, k);
+    ENV.hs.copy(a.cHs).lerp(b.cHs, k);
+    ENV.hg.copy(a.cHg).lerp(b.cHg, k);
+    ENV.sunI = lerp(a.sunI, b.sunI, k);
+    ENV.hi = lerp(a.hi, b.hi, k);
+    ENV.star = lerp(a.star, b.star, k);
+    ENV.lamp = lerp(a.lamp, b.lamp, k);
+    return ENV;
+  }
+
+  var C_RAIN_TOP = new THREE.Color(0x5d6a7c);
+  var C_RAIN_BOT = new THREE.Color(0x8e99a6);
+  var C_SNOW_TOP = new THREE.Color(0x8fa7c4);
+  var C_SNOW_BOT = new THREE.Color(0xdfe8f2);
+
+  /* ------------------------------------------------------------------ 时间 / 天气状态 */
+  var timeOfDay = 9.5;
+  var targetTime = 9.5;
+  var weather = 'sunny';
+  var wxState = { rain: 0, snow: 0, firefly: 0 };
+
+  var sunDir = new THREE.Vector3(0, 1, 0);
+
+  /* ------------------------------------------------------------------ 交互 */
+  var pointers = new Map();
+  var dragStart = null;
+  var moved = 0;
+  var pinchStart = 0;
+  var pinchRadius = 0;
+
+  function pointerPos(e) { return { x: e.clientX, y: e.clientY }; }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, pointerPos(e));
+    if (pointers.size === 1) {
+      dragStart = { x: e.clientX, y: e.clientY, t: performance.now() };
+      moved = 0;
+    } else if (pointers.size === 2) {
+      var it = pointers.values();
+      var p1 = it.next().value, p2 = it.next().value;
+      pinchStart = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      pinchRadius = cam.tRadius;
+      dragStart = null;
+    }
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (!pointers.has(e.pointerId)) return;
+    var prev = pointers.get(e.pointerId);
+    var cur = pointerPos(e);
+    pointers.set(e.pointerId, cur);
+
+    if (pointers.size === 1) {
+      var dx = cur.x - prev.x, dy = cur.y - prev.y;
+      moved += Math.abs(dx) + Math.abs(dy);
+      cam.tTheta -= dx * 0.0062;
+      cam.tPhi -= dy * 0.0052;
+      cam.tPhi = clamp(cam.tPhi, 0.22, 1.48);
+    } else if (pointers.size === 2) {
+      var arr = [];
+      pointers.forEach(function (p) { arr.push(p); });
+      var d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      if (pinchStart > 0) {
+        cam.tRadius = clamp(pinchRadius * (pinchStart / Math.max(1, d)), 13, 52);
+      }
+      moved += 12;
+    }
+  });
+
+  function endPointer(e) {
+    if (pointers.size === 1 && dragStart) {
+      var dt = performance.now() - dragStart.t;
+      if (moved < 9 && dt < 650) {
+        handleClick(e.clientX, e.clientY);
+      }
+    }
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchStart = 0;
+    if (pointers.size === 0) { dragStart = null; moved = 0; }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', function (e) {
+    pointers.delete(e.pointerId);
+    dragStart = null;
+    moved = 0;
+  });
+
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    cam.tRadius = clamp(cam.tRadius * (1 + Math.sign(e.deltaY) * 0.09), 13, 52);
+  }, { passive: false });
+
+  /* ------------------------------------------------------------------ 拾取 */
+  var raycaster = new THREE.Raycaster();
+  var pointerNDC = new THREE.Vector2();
+  var pickables = [windmillGroup, trainGroup].concat(housePickables);
+
+  function handleClick(cx, cy) {
+    pointerNDC.x = (cx / window.innerWidth) * 2 - 1;
+    pointerNDC.y = -(cy / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointerNDC, camera);
+    var hits = raycaster.intersectObjects(pickables, true);
+    if (!hits.length) return;
+    var obj = hits[0].object;
+    var data = null;
+    while (obj) {
+      if (obj.userData && obj.userData.pick) { data = obj.userData.pick; break; }
+      obj = obj.parent;
+    }
+    if (!data) return;
+    if (data.type === 'windmill') {
+      windmillBoost = 1;
+      sfxWhoosh();
+    } else if (data.type === 'train') {
+      sfxWhistle();
+    } else if (data.type === 'house') {
+      var h = null;
+      for (var i = 0; i < houses.length; i++) if (houses[i].index === data.index) h = houses[i];
+      if (h) showBubble(h);
+    }
+  }
+
+  /* ------------------------------------------------------------------ 气泡 */
+  var bubbleEl = document.getElementById('bubble');
+  var bubbleName = bubbleEl.querySelector('.b-name');
+  var bubbleText = bubbleEl.querySelector('.b-text');
+  var activeHouse = null;
+  var bubbleTimer = 0;
+
+  function showBubble(house) {
+    activeHouse = house;
+    bubbleTimer = 8.5;
+    bubbleName.textContent = house.resident.name;
+    bubbleText.textContent = house.resident.text;
+    bubbleEl.classList.add('show');
+    sfxChime();
+    updateBubblePosition();
+  }
+
+  function updateBubblePosition() {
+    if (!activeHouse) return;
+    _tmpV.copy(activeHouse.group.position);
+    _tmpV.y = activeHouse.pos.y;
+    _tmpV.project(camera);
+    if (_tmpV.z > 1) {
+      bubbleEl.classList.remove('show');
+      return;
+    }
+    var x = (_tmpV.x * 0.5 + 0.5) * window.innerWidth;
+    var y = (-_tmpV.y * 0.5 + 0.5) * window.innerHeight;
+    bubbleEl.style.left = x.toFixed(1) + 'px';
+    bubbleEl.style.top = (y - 14).toFixed(1) + 'px';
+  }
+
+  /* ------------------------------------------------------------------ 音效 */
+  var actx = null;
+  function ensureAudio() {
+    if (!actx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      try { actx = new AC(); } catch (e) { return null; }
+    }
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+
+  function sfxWhistle() {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t0 = ctx.currentTime;
+    var out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t0);
+    out.connect(ctx.destination);
+
+    var filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = 980;
+    filt.Q.value = 1.1;
+    filt.connect(out);
+
+    var freqs = [392, 466, 587];
+    for (var i = 0; i < freqs.length; i++) {
+      (function (f, idx) {
+        var o = ctx.createOscillator();
+        o.type = idx === 0 ? 'sawtooth' : 'triangle';
+        o.frequency.setValueAtTime(f * 0.9, t0);
+        o.frequency.linearRampToValueAtTime(f, t0 + 0.14);
+        o.frequency.setValueAtTime(f, t0 + 0.6);
+        o.frequency.linearRampToValueAtTime(f * 0.88, t0 + 1.0);
+        var g = ctx.createGain();
+        g.gain.value = idx === 0 ? 0.55 : 0.32;
+        o.connect(g);
+        g.connect(filt);
+        o.start(t0);
+        o.stop(t0 + 1.1);
+      })(freqs[i], i);
+    }
+
+    out.gain.linearRampToValueAtTime(0.12, t0 + 0.1);
+    out.gain.setValueAtTime(0.12, t0 + 0.7);
+    out.gain.exponentialRampToValueAtTime(0.0008, t0 + 1.08);
+  }
+
+  function sfxChime() {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t0 = ctx.currentTime;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.06, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.5);
+    g.connect(ctx.destination);
+    [880, 1320].forEach(function (f, i) {
+      var o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t0 + i * 0.06);
+      o.connect(g);
+      o.start(t0 + i * 0.06);
+      o.stop(t0 + 0.55);
+    });
+  }
+
+  function sfxWhoosh() {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var t0 = ctx.currentTime;
+    var dur = 0.7;
+    var buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < data.length; i++) {
+      var k = i / data.length;
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 2) * 0.7;
+    }
+    var src = ctx.createBufferSource();
+    src.buffer = buffer;
+    var filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(320, t0);
+    filt.frequency.exponentialRampToValueAtTime(1600, t0 + dur);
+    filt.Q.value = 2.5;
+    var g = ctx.createGain();
+    g.gain.value = 0.16;
+    src.connect(filt);
+    filt.connect(g);
+    g.connect(ctx.destination);
+    src.start(t0);
+  }
+
+  /* ------------------------------------------------------------------ UI 绑定 */
+  var timeInput = document.getElementById('time');
+  var clockEl = document.getElementById('clock');
+  var phaseEl = document.getElementById('phase');
+  var wxButtons = Array.prototype.slice.call(document.querySelectorAll('#wx button'));
+
+  function phaseName(t) {
+    if (t < 4.6) return '深夜';
+    if (t < 6.4) return '黎明';
+    if (t < 8.4) return '清晨';
+    if (t < 11.2) return '上午';
+    if (t < 13.8) return '正午';
+    if (t < 16.6) return '午后';
+    if (t < 18.9) return '黄昏';
+    if (t < 21.0) return '入夜';
+    return '深夜';
+  }
+
+  function updateClockUI() {
+    var hh = Math.floor(timeOfDay) % 24;
+    var mm = Math.floor((timeOfDay % 1) * 60);
+    clockEl.textContent = (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+    phaseEl.textContent = phaseName(timeOfDay);
+  }
+
+  timeInput.addEventListener('input', function () {
+    targetTime = parseFloat(timeInput.value);
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('.chips button'), function (btn) {
+    btn.addEventListener('click', function () {
+      targetTime = parseFloat(btn.getAttribute('data-jump'));
+      timeInput.value = targetTime;
+    });
+  });
+
+  wxButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      weather = btn.getAttribute('data-wx');
+      wxButtons.forEach(function (b) { b.classList.toggle('on', b === btn); });
+    });
+  });
+
+  document.getElementById('reset-view').addEventListener('click', function () {
+    cam.tTheta = DEFAULT_CAM.theta;
+    cam.tPhi = DEFAULT_CAM.phi;
+    cam.tRadius = DEFAULT_CAM.radius;
+  });
+
+  /* ------------------------------------------------------------------ 环境更新 */
+  var _sunPos = new THREE.Vector3();
+  var _moonPos = new THREE.Vector3();
+  var _white = new THREE.Color(0xffffff);
+  var _gray = new THREE.Color(0x6d7784);
+  var _snowCol = new THREE.Color(0xdde7f2);
+  var _cloudTint = new THREE.Color(0xffffff);
+
+  function updateEnvironment(dt, time) {
+    /* 时间平滑趋近 */
+    var d = targetTime - timeOfDay;
+    if (d > 12) d -= 24;
+    if (d < -12) d += 24;
+    timeOfDay = (timeOfDay + d * Math.min(1, dt * 4.2) + 24) % 24;
+
+    /* 天气比重 */
+    ['rain', 'snow', 'firefly'].forEach(function (k) {
+      var tgt = (weather === k) ? 1 : 0;
+      wxState[k] += (tgt - wxState[k]) * Math.min(1, dt * 2.4);
+    });
+
+    var env = sampleEnv(timeOfDay);
+    var rainW = wxState.rain, snowW = wxState.snow;
+
+    /* 天空 */
+    var top = ENV.top.clone().lerp(C_RAIN_TOP, rainW * 0.72).lerp(C_SNOW_TOP, snowW * 0.55);
+    var bot = ENV.bot.clone().lerp(C_RAIN_BOT, rainW * 0.7).lerp(C_SNOW_BOT, snowW * 0.5);
+    skyMat.uniforms.topColor.value.copy(top);
+    skyMat.uniforms.bottomColor.value.copy(bot);
+    scene.fog.color.copy(bot).lerp(top, 0.18);
+    scene.fog.near = lerp(56, 34, rainW);
+    scene.fog.far = lerp(215, 150, rainW);
+
+    /* 太阳 / 月亮轨迹 */
+    var ang = ((timeOfDay - 6) / 24) * TAU;
+    _sunPos.set(Math.cos(ang) * 250, Math.sin(ang) * 250, 62);
+    _moonPos.set(-Math.cos(ang) * 250, -Math.sin(ang) * 250, -62);
+    sunSprite.position.copy(_sunPos);
+    moonSprite.position.copy(_moonPos);
+    var sunUp = _sunPos.y > -20;
+    sunSprite.visible = _sunPos.y > -26;
+    moonSprite.visible = _moonPos.y > -26;
+    sunSprite.material.color.copy(ENV.sun).lerp(_white, 0.5);
+    sunSprite.material.opacity = clamp(0.9 - rainW * 0.75 - snowW * 0.5, 0.1, 1);
+
+    sunDir.copy(sunUp ? _sunPos : _moonPos).normalize();
+    sunLight.position.copy(sunDir).multiplyScalar(46);
+    sunLight.position.y = Math.max(sunLight.position.y, 6);
+    sunLight.color.copy(ENV.sun);
+    sunLight.intensity = ENV.sunI * (1 - rainW * 0.62 - snowW * 0.3);
+    sunLight.shadow.camera.updateProjectionMatrix();
+
+    hemi.color.copy(ENV.hs);
+    hemi.groundColor.copy(ENV.hg);
+    hemi.intensity = ENV.hi * (1 - rainW * 0.2);
+
+    nightFill.intensity = ENV.lamp * 1.5;
+
+    /* 星空 */
+    starMat.opacity = clamp(ENV.star * (1 - rainW * 0.95 - snowW * 0.7), 0, 1);
+    stars.rotation.y = time * 0.006;
+
+    /* 云海与云朵 */
+    _cloudTint.copy(_white).lerp(ENV.bot, 0.35).lerp(_gray, rainW * 0.5).lerp(_snowCol, snowW * 0.35);
+    for (var i = 0; i < seaMats.length; i++) {
+      seaMats[i].mat.color.copy(_cloudTint);
+      seaMats[i].mesh.rotation.z = time * seaMats[i].speed;
+      seaMats[i].mat.opacity = seaMats[i].baseOpacity * (1 - rainW * 0.22);
+    }
+    for (var c = 0; c < cloudGroups.length; c++) {
+      var cg = cloudGroups[c];
+      cg.position.x += Math.sin(time * 0.1 + cg.userData.bob) * 0.004;
+      cg.position.y += Math.sin(time * 0.42 + cg.userData.bob) * 0.004;
+    }
+
+    /* 窗与灯：用太阳高度角（夜里当前光源是月亮，不能用光源方向判断天色） */
+    var sunAlt = Math.sin(ang);
+    var dark = clamp(1 - (sunAlt + 0.06) * 4.0, 0, 1);
+    for (var w = 0; w < windowMats.length; w++) {
+      var wm = windowMats[w];
+      wm.mat.emissiveIntensity = dark * wm.base * (1.9 + Math.sin(time * 1.3 + w) * 0.14);
+      if (dark > 0.12) wm.mat.color.setHex(0x6a5a44).convertSRGBToLinear();
+      else wm.mat.color.setHex(0x35405a).convertSRGBToLinear();
+    }
+    for (var lm = 0; lm < lampMats.length; lm++) {
+      var entry = lampMats[lm];
+      if (entry.sprite) entry.sprite.material.opacity = dark * entry.base;
+      else entry.mat.emissiveIntensity = dark * entry.base * (1 + Math.sin(time * 2.2 + lm) * 0.06);
+    }
+    for (var l = 0; l < lampLights.length; l++) {
+      lampLights[l].intensity = dark * 1.35;
+    }
+
+    /* 水 */
+    TEX.water.offset.y -= dt * 0.085;
+    TEX.water.offset.x = Math.sin(time * 0.22) * 0.02;
+    waterMatPond.map.offset.y -= dt * 0.05;
+    waterfallMat.map.offset.y -= dt * 0.55;
+
+    /* 萤火虫亮度 */
+    var flyVisible = wxState.firefly > 0.02;
+    flyField.pts.visible = flyVisible;
+    flyField.mat.uniforms.uOpacity.value = wxState.firefly * (0.35 + 0.65 * dark);
+
+    /* 雨雪可见性 */
+    rainField.pts.visible = wxState.rain > 0.02;
+    snowField.pts.visible = wxState.snow > 0.02;
+  }
+
+  /* ------------------------------------------------------------------ 火车 / 风车 */
+  var trainU = 0;
+  var trainSpeed = 0.0145;
+
+  function updateTrain(dt, time) {
+    trainU = (trainU + dt * trainSpeed) % 1;
+    var du = 1 / Math.max(0.001, RAIL_LEN);
+    var onBridge = false;
+
+    for (var i = 0; i < trainCars.length; i++) {
+      var car = trainCars[i];
+      var u = (trainU - car.offset * du + 1) % 1;
+      var p = railCurve.getPointAt(u);
+      var tan = railCurve.getTangentAt(u);
+      var b = basisFrom(tan);
+      car.mesh.position.set(p.x, p.y + 0.06, p.z);
+      var m = new THREE.Matrix4().makeBasis(b.side, b.up, tan);
+      car.mesh.quaternion.setFromRotationMatrix(m);
+      if (i === 0) {
+        var dist = Math.abs(u - bridgeU);
+        if (dist > 0.5) dist = 1 - dist;
+        onBridge = dist < 0.045;
+      }
+    }
+
+    /* 蒸汽 */
+    var loco = trainCars[0].mesh;
+    var tan0 = new THREE.Vector3(0, 0, 1).applyQuaternion(loco.quaternion);
+    _chimney.copy(loco.position).addScaledVector(tan0, 0.52);
+    _chimney.y += 0.92;
+
+    steamTimer -= dt;
+    if (steamTimer <= 0) {
+      var rate = onBridge ? 0.028 : 0.085;
+      steamTimer = rate;
+      emitSteam(_chimney.x, _chimney.y, _chimney.z, onBridge ? 1.4 : 1.0);
+      if (onBridge) {
+        emitSteam(_chimney.x, _chimney.y, _chimney.z, 1.6);
+        emitSteam(_chimney.x, _chimney.y, _chimney.z, 1.2);
+      }
+    }
+    updateSteam(dt);
+
+    /* 风车 */
+    if (windmillBlades) {
+      var boost = 1 + windmillBoost * 3.2;
+      windmillBlades.rotation.z += dt * 1.15 * boost;
+      windmillBoost *= Math.pow(0.42, dt);
+      if (windmillBoost < 0.002) windmillBoost = 0;
+    }
+  }
+
+  /* ------------------------------------------------------------------ 天气粒子更新 */
+  function updateWeatherParticles(dt, time) {
+    if (wxState.rain > 0.02) {
+      var p = rainField.pos, n = rainField.count;
+      for (var i = 0; i < n; i++) {
+        p[i * 3 + 1] -= rainVel[i] * dt;
+        p[i * 3] += 1.4 * dt;
+        if (p[i * 3 + 1] < -3) {
+          p[i * 3] = rr(-13, 13);
+          p[i * 3 + 1] = rr(14, 20);
+          p[i * 3 + 2] = rr(-13, 13);
+        }
+      }
+      rainField.geo.attributes.position.needsUpdate = true;
+      rainField.mat.uniforms.uOpacity.value = 0.4 * wxState.rain;
+    }
+
+    if (wxState.snow > 0.02) {
+      var sp = snowField.pos, sn = snowField.count;
+      for (var j = 0; j < sn; j++) {
+        sp[j * 3 + 1] -= (1.15 + (j % 5) * 0.14) * dt;
+        sp[j * 3] += Math.sin(time * 0.8 + snowPhase[j]) * 0.32 * dt;
+        sp[j * 3 + 2] += Math.cos(time * 0.62 + snowPhase[j] * 1.3) * 0.26 * dt;
+        if (sp[j * 3 + 1] < -2) {
+          sp[j * 3] = rr(-13, 13);
+          sp[j * 3 + 1] = rr(13, 19);
+          sp[j * 3 + 2] = rr(-13, 13);
+        }
+      }
+      snowField.geo.attributes.position.needsUpdate = true;
+      snowField.mat.uniforms.uOpacity.value = 0.92 * wxState.snow;
+    }
+
+    if (wxState.firefly > 0.02) {
+      var fp = flyField.pos, fn = flyField.count;
+      for (var k = 0; k < fn; k++) {
+        var h = flyHome[k];
+        h.phase += dt * h.speed;
+        var x = h.x + Math.cos(h.phase) * h.r;
+        var z = h.z + Math.sin(h.phase * 0.83 + 1.2) * h.r;
+        var y = h.y + Math.sin(h.phase * 1.7) * 0.45 + 0.2;
+        fp[k * 3] = x;
+        fp[k * 3 + 1] = y;
+        fp[k * 3 + 2] = z;
+        flyField.alpha[k] = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(h.phase * 3.1 + k));
+        flyField.size[k] = 0.17 + 0.07 * Math.sin(h.phase * 2.3);
+      }
+      flyField.geo.attributes.position.needsUpdate = true;
+      flyField.geo.attributes.aAlpha.needsUpdate = true;
+      flyField.geo.attributes.aSize.needsUpdate = true;
+    }
+  }
+
+  /* ------------------------------------------------------------------ 相机与循环 */
+  function updateCamera(dt) {
+    var k = 1 - Math.pow(0.0016, dt);
+    cam.theta = lerp(cam.theta, cam.tTheta, k);
+    cam.phi = lerp(cam.phi, cam.tPhi, k);
+    cam.radius = lerp(cam.radius, cam.tRadius, k);
+    applyCamera();
+  }
+
+  function updateParticlesScale() {
+    var h = window.innerHeight;
+    var pr = renderer.getPixelRatio();
+    var scale = (h * 0.5 * pr) / Math.tan((camera.fov * Math.PI / 180) * 0.5);
+    steamMat.uniforms.uScale.value = scale;
+    rainField.mat.uniforms.uScale.value = scale;
+    snowField.mat.uniforms.uScale.value = scale;
+    flyField.mat.uniforms.uScale.value = scale;
+  }
+  updateParticlesScale();
+
+  var lastTime = performance.now();
+  var started = false;
+  var elapsed = 0;
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+    var dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    elapsed += dt;
+    var time = elapsed;
+
+    updateCamera(dt);
+    updateEnvironment(dt, time);
+    updateTrain(dt, time);
+    updateBoats(dt, time);
+    updateWeatherParticles(dt, time);
+
+    /* 迷你浮岛浮动 */
+    for (var i = 0; i < miniIslands.length; i++) {
+      var mi = miniIslands[i];
+      mi.position.y = mi.userData.baseY + Math.sin(time * 0.6 + mi.userData.phase) * 0.22;
+      mi.rotation.y += dt * 0.02;
+    }
+
+    /* 气泡跟随 */
+    if (activeHouse) {
+      bubbleTimer -= dt;
+      if (bubbleTimer <= 0) {
+        activeHouse = null;
+        bubbleEl.classList.remove('show');
+      } else {
+        updateBubblePosition();
+      }
+    }
+
+    /* 时间 UI */
+    if (started) updateClockUI();
+
+    /* 相机轻微呼吸 */
+    camera.fov = 42 + Math.sin(time * 0.13) * 0.35;
+    camera.updateProjectionMatrix();
+
+    renderer.render(scene, camera);
+
+    if (!started) {
+      started = true;
+      setTimeout(function () {
+        if (loaderEl) { loaderEl.classList.add('hide'); setTimeout(function () { loaderEl.style.display = 'none'; }, 900); }
+      }, 260);
+    }
+  }
+
+  /* 将场景中所有材质的颜色从 sRGB 转换到线性空间，
+     避免 r128 下十六进制颜色被当作线性值导致画面整体泛白 */
+  (function linearizeMaterials() {
+    var seen = [];
+    function has(m) {
+      for (var i = 0; i < seen.length; i++) if (seen[i] === m) return true;
+      return false;
+    }
+    scene.traverse(function (o) {
+      if (!o.material) return;
+      var list = Array.isArray(o.material) ? o.material : [o.material];
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (!m || has(m)) continue;
+        seen.push(m);
+        if (m.color && m.color.isColor) m.color.convertSRGBToLinear();
+        if (m.emissive && m.emissive.isColor) m.emissive.convertSRGBToLinear();
+      }
+    });
+  })();
+
+  /* 初始时间 UI */
+  updateClockUI();
+  requestAnimationFrame(tick);
+
+  /* ------------------------------------------------------------------ 自适应 */
+  function onResize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    updateParticlesScale();
+  }
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', function () { setTimeout(onResize, 120); });
+
+  /* 暴露一点调试信息 */
+  window.__FLOATING_ISLAND__ = {
+    scene: scene, camera: camera, renderer: renderer,
+    setTime: function (t) { targetTime = t; timeOfDay = t; timeInput.value = t; },
+    setWeather: function (w) { weather = w; },
+    flyTo: function (theta, phi, radius) {
+      cam.tTheta = theta; cam.tPhi = phi; cam.tRadius = radius;
+    },
+    snap: function (theta, phi, radius) {
+      cam.tTheta = cam.theta = theta; cam.tPhi = cam.phi = phi; cam.tRadius = cam.radius = radius;
+    },
+    version: '1.0.0'
+  };
+
+  console.log('%c悬浮岛已就绪', 'color:#7ecfff;font-weight:bold', '— 拖拽旋转 / 滚轮缩放 / 点击风车·火车·小屋');
+};
+</script>
+
+<script>
+/* Three.js 载入器：unpkg → jsdelivr → cdnjs，全部失败时给出降级提示 */
+(function () {
+  var CDNS = [
+    '../vendor/three.min.js',
+    'https://unpkg.com/three@0.128.0/build/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+  ];
+  var tip = document.getElementById('loader-tip');
+  var idx = 0;
+
+  function showFatal(msg) {
+    var loader = document.getElementById('loader');
+    if (loader) loader.classList.add('hide');
+    var box = document.getElementById('error');
+    var m = document.getElementById('error-msg');
+    if (m && msg) m.textContent = msg;
+    if (box) box.style.display = 'grid';
+  }
+
+  function boot() {
+    if (!window.THREE) { next(); return; }
+    try {
+      window.__FI_START__(window.THREE);
+    } catch (err) {
+      console.error(err);
+      showFatal('场景初始化时发生错误：' + (err && err.message ? err.message : '未知错误'));
+    }
+  }
+
+  function next() {
+    if (idx >= CDNS.length) {
+      showFatal('Three.js 加载失败（已尝试 unpkg / jsdelivr / cdnjs 三个 CDN）。请检查网络连接后重试。');
+      return;
+    }
+    var url = CDNS[idx++];
+    if (tip && idx > 1) tip.textContent = '切换备用 CDN（' + idx + '/3）…';
+    var s = document.createElement('script');
+    s.src = url;
+    s.async = true;
+    s.onload = function () {
+      if (window.THREE) boot();
+      else next();
+    };
+    s.onerror = function () {
+      if (s.parentNode) s.parentNode.removeChild(s);
+      next();
+    };
+    document.head.appendChild(s);
+  }
+
+  if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    setTimeout(next, 0);
+  } else {
+    document.addEventListener('DOMContentLoaded', next);
+  }
+})();
+</script>
+</body>
+</html>

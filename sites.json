@@ -1,6 +1,14 @@
 {
-  "siteTitle": "AI 创作静态网页与小游戏中心",
-  "owner": "yunxiujun",
-  "baseUrl": "https://yunxiujun.github.io/ai-sites/",
-  "items": []
+    "siteTitle":  "AI 创作静态网页与小游戏中心",
+    "owner":  "yunxiujun",
+    "baseUrl":  "https://yunxiujun.github.io/ai-sites/",
+    "items":  [
+                  {
+                      "slug":  "islands",
+                      "title":  "浮岛大对决｜五座云上小镇",
+                      "desc":  "DeepSeek V4.1 Flash 1017 与 1214 同题实测，还有 Hy4、MiniMax M4 和 GLM-5.4。拖动视角，切换昼夜，点一下小火车。",
+                      "category":  "创意动画",
+                      "updatedAt":  "2026-12-14"
+                  }
+              ]
 }
