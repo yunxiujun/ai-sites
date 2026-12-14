@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 创作静态网页与小游戏中心</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-hover: #26354d;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      padding: 32px 16px 64px;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    h1 {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.96rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 18px 0 24px;
+      align-items: center;
+    }
+    .search {
+      flex: 1 1 240px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    .search:focus { border-color: var(--accent); }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 7px 13px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .chip.active, .chip:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background: var(--surface-hover);
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 0.78rem;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .date {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .card-title {
+      font-size: 1.08rem;
+      font-weight: 600;
+    }
+    .card-desc {
+      font-size: 0.9rem;
+      color: var(--muted);
+      flex: 1;
+    }
+    .card-slug {
+      font-size: 0.8rem;
+      color: #64748b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .empty {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      color: #64748b;
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1 id="pageTitle">AI 创作静态网页与小游戏中心</h1>
+      <p class="subtitle">基于 GitHub Pages 免费托管 · 国内直连免登录访问 · 手机与电脑均可用</p>
+    </header>
+
+    <div class="toolbar">
+      <input id="searchInput" class="search" type="search" placeholder="搜索作品名称、简介或路径..." />
+      <div id="categoryChips" class="chips"></div>
+    </div>
+
+    <main id="grid" class="grid"></main>
+    <div id="empty" class="empty" style="display:none;">暂无已发布作品，发布首个静态页面后会自动展示在这里。</div>
+
+    <footer>Powered by GitHub Pages · yunxiujun/ai-sites</footer>
+  </div>
+
+  <script>
+    (function () {
+      const grid = document.getElementById('grid');
+      const empty = document.getElementById('empty');
+      const searchInput = document.getElementById('searchInput');
+      const chipsEl = document.getElementById('categoryChips');
+      const titleEl = document.getElementById('pageTitle');
+
+      let allItems = [];
+      let activeCategory = '全部';
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderChips() {
+        const cats = ['全部', ...Array.from(new Set(allItems.map(i => i.category || '其他')))];
+        chipsEl.innerHTML = cats.map(c =>
+          `<button class="chip ${c === activeCategory ? 'active' : ''}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>`
+        ).join('');
+        chipsEl.querySelectorAll('.chip').forEach(btn => {
+          btn.addEventListener('click', () => {
+            activeCategory = btn.dataset.cat;
+            renderChips();
+            renderGrid();
+          });
+        });
+      }
+
+      function renderGrid() {
+        const q = searchInput.value.trim().toLowerCase();
+        const filtered = allItems.filter(item => {
+          const catOk = activeCategory === '全部' || (item.category || '其他') === activeCategory;
+          if (!catOk) return false;
+          if (!q) return true;
+          const hay = `${item.title || ''} ${item.desc || ''} ${item.slug || ''} ${item.category || ''}`.toLowerCase();
+          return hay.includes(q);
+        });
+
+        if (filtered.length === 0) {
+          grid.innerHTML = '';
+          empty.style.display = 'block';
+          return;
+        }
+        empty.style.display = 'none';
+        grid.innerHTML = filtered.map(item => `
+          <a class="card" href="./${encodeURIComponent(item.slug)}/" target="_blank" rel="noopener">
+            <div class="card-top">
+              <span class="badge">${escapeHtml(item.category || '网页')}</span>
+              <span class="date">${escapeHtml(item.updatedAt || '')}</span>
+            </div>
+            <div class="card-title">${escapeHtml(item.title || item.slug)}</div>
+            <div class="card-desc">${escapeHtml(item.desc || '点击直接在线体验')}</div>
+            <div class="card-slug">/${escapeHtml(item.slug)}/</div>
+          </a>
+        `).join('');
+      }
+
+      searchInput.addEventListener('input', renderGrid);
+
+      fetch('./sites.json?t=' + Date.now())
+        .then(r => r.json())
+        .then(data => {
+          if (data.siteTitle) {
+            titleEl.textContent = data.siteTitle;
+            document.title = data.siteTitle;
+          }
+          allItems = Array.isArray(data.items) ? data.items : [];
+          renderChips();
+          renderGrid();
+        })
+        .catch(() => {
+          empty.textContent = '索引加载失败，请稍后刷新重试。';
+          empty.style.display = 'block';
+        });
+    })();
+  </script>
+</body>
+</html>
