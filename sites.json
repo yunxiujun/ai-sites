@@ -4,6 +4,13 @@
     "baseUrl":  "https://yunxiujun.github.io/ai-sites/",
     "items":  [
                   {
+                      "slug":  "island-astra",
+                      "title":  "GPT-6.3 Astra｜云汐镇",
+                      "desc":  "跟着小火车绕岛一周，拖动时间看窗灯亮起。点击风车、邮局或车头，试试不同的互动。",
+                      "category":  "创意动画",
+                      "updatedAt":  "2026-12-15"
+                  },
+                  {
                       "slug":  "island-neon",
                       "title":  "Gemini 4 Neon｜云端微缩小镇",
                       "desc":  "沿石桥看火车和汽车环岛行驶。切换昼夜和天气，点小屋看居民的故事。",
